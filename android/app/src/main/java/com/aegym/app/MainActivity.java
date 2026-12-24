@@ -9,4 +9,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AePlugin.class);
         super.onCreate(state);
     }
+
+    @Override
+    public void onUserInteraction() {
+        super.onUserInteraction();
+        Awake.touched();
+    }
 }

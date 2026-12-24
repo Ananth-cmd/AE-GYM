@@ -10,10 +10,10 @@ export const spring = { type: 'spring', stiffness: 380, damping: 32 } as const
 export const nf = (n: number) => Math.round(n).toLocaleString()
 export const kg = (n: number) => String(Math.round(n * 100) / 100)
 
-/** Number that rolls to its new value. */
-export function Roll({ v, f = nf }: { v: number; f?: (n: number) => string }) {
+/** Number that rolls to its new value. Changes up to `snap` show at once, so walking does not keep the screen animating. */
+export function Roll({ v, f = nf, snap = 0 }: { v: number; f?: (n: number) => string; snap?: number }) {
   const [x, set] = useState(v), was = useRef(v)
-  useEffect(() => { const a = animate(was.current, v, { duration: 0.7, ease: [0.2, 0.9, 0.3, 1], onUpdate: n => { was.current = n; set(n) } }); return () => a.stop() }, [v])
+  useEffect(() => { if (Math.abs(v - was.current) <= snap) { was.current = v; set(v); return } const a = animate(was.current, v, { duration: 0.7, ease: [0.2, 0.9, 0.3, 1], onUpdate: n => { was.current = n; set(n) } }); return () => a.stop() }, [v, snap])
   return <>{f(x)}</>
 }
 export function Btn({ kind = '', full, small, children, onClick, disabled, style, label }: { kind?: '' | 'ink' | 'soft'; full?: boolean; small?: boolean; children: ReactNode; onClick?: () => void; disabled?: boolean; style?: CSSProperties; label?: string }) {
@@ -66,10 +66,11 @@ export const Screen = ({ c, title, hero, children, right }: { c: string; title: 
 export const Card = ({ children, style, title, right }: { children: ReactNode; style?: CSSProperties; title?: string; right?: ReactNode }) => <section className="card col" style={style}>{title && <div className="row between"><h2>{title}</h2>{right}</div>}{children}</section>
 
 /** Moving water surface. level 0 to 1. */
+/** The water sloshes when it appears or changes, then lies still so the screen can rest. */
 export function Wave({ level, color }: { level: number; color: string }) {
   const d = 'M0 12 Q 25 0 50 12 T 100 12 T 150 12 T 200 12 T 250 12 T 300 12 T 350 12 T 400 12 V 30 H 0Z'
   return <motion.div className="wave" style={{ color }} initial={{ y: '0%' }} animate={{ y: `${-Math.min(1, Math.max(0, level)) * 77}%` }} transition={{ type: 'spring', stiffness: 60, damping: 11 }}>
-    {[0, 1].map(i => <svg key={i} viewBox="0 0 400 24" preserveAspectRatio="none" fill="currentColor" aria-hidden><path d={d} /></svg>)}<b />
+    {[0, 1].map(i => <svg key={`${i} ${level}`} viewBox="0 0 400 24" preserveAspectRatio="none" fill="currentColor" aria-hidden><path d={d} /></svg>)}<b />
   </motion.div>
 }
 
@@ -114,9 +115,10 @@ export function Line({ pts, dots, c, h = 150, f = kg }: { pts: Pt[]; dots?: { x:
       <circle cx={X(s.x)} cy={Y(s.y)} r={7} fill={`var(--${c})`} stroke="var(--card)" strokeWidth={3} />
     </svg></div></div>
 }
-export function Ring({ v, size = 58, w = 7, c, children, track = 'var(--card2)' }: { v: number; size?: number; w?: number; c: string; children?: ReactNode; track?: string }) {
-  const r = (size - w) / 2
-  return <span style={{ width: size, height: size, display: 'grid', placeItems: 'center', position: 'relative' }}><svg width={size} height={size} style={{ position: 'absolute', transform: 'rotate(-90deg)' }} aria-hidden><circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={w} />{v > 0.005 && <motion.circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: Math.min(1, v) }} transition={{ type: 'spring', stiffness: 70, damping: 16 }} />}</svg><span style={{ position: 'relative' }}>{children}</span></span>
+export function Ring({ v: exact, size = 58, w = 7, c, children, track = 'var(--card2)', clock }: { v: number; size?: number; w?: number; c: string; children?: ReactNode; track?: string; clock?: boolean }) {
+  // Whole percents only, and no easing for a ring that moves every second.
+  const r = (size - w) / 2, v = clock || exact >= 1 ? exact : Math.floor(exact * 100) / 100
+  return <span style={{ width: size, height: size, display: 'grid', placeItems: 'center', position: 'relative' }}><svg width={size} height={size} style={{ position: 'absolute', transform: 'rotate(-90deg)' }} aria-hidden><circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={w} />{v > 0.005 && <motion.circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: Math.min(1, v) }} transition={clock ? { duration: 0 } : { type: 'spring', stiffness: 70, damping: 16 }} />}</svg><span style={{ position: 'relative' }}>{children}</span></span>
 }
 export function Confetti({ fire }: { fire: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -131,4 +133,15 @@ export function Confetti({ fire }: { fire: number }) {
   }, [fire])
   return <canvas ref={ref} aria-hidden style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 70 }} />
 }
-export function useTick(ms = 1000, on = true) { const [, f] = useState(0); useEffect(() => { if (!on) return; const t = setInterval(() => f(x => x + 1), ms); return () => clearInterval(t) }, [ms, on]) }
+/** Redraws once a second, right when the seconds counted from `anchor` change. Stops while the app is in the background. */
+export function useSecond(on = true, anchor = 0) {
+  const [, f] = useState(0)
+  useEffect(() => {
+    if (!on) return
+    let t: ReturnType<typeof setTimeout> | undefined
+    const wait = () => { clearTimeout(t); if (!document.hidden) t = setTimeout(show, 1005 - ((Date.now() - anchor) % 1000 + 1000) % 1000) }
+    const show = () => { f(x => x + 1); wait() }
+    wait(); document.addEventListener('visibilitychange', show)
+    return () => { clearTimeout(t); document.removeEventListener('visibilitychange', show) }
+  }, [on, anchor])
+}

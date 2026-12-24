@@ -47,7 +47,14 @@ The key is stored encrypted on the phone. Google may use what you send on the fr
 
 The sources behind the numbers are in the app under You, "The science", and in `src/lib/sources.ts`.
 
-Background reminders are checked about every 15 minutes, so they can arrive a little late. The rest timer is exact.
+Reminders can arrive a few minutes late, because Android decides when to wake the app. The rest timer is exact.
+
+## Battery
+
+- The background job works out when a drink could next be due and sleeps until then. That is about 20 short checks a day, and none for most of the night
+- An untouched page is not redrawn, apart from the clock and running timers, and pages behind other pages are not drawn at all
+- The step chip is only read live while the app is open
+- In a workout the screen dims after 25 seconds and may switch off after 5 minutes without a touch. The switch for it is in Reminders and sound
 
 ## Change and rebuild
 

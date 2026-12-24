@@ -4,7 +4,7 @@ import { Bike, Check, Footprints, Heart, HeartPulse, Pause, Play, Plus, SkipForw
 import { ageOf, cardioOn, day, nextSession, sessionsOn, sleepOf, advice, uid, useApp, weightNow, type Run, type State } from '../lib/store'
 import { dayKey, lastDays, mmss, nice } from '../lib/dates'
 import { cardioKcal, idea, MODES, planCardio, weeklyCardio, type CardioIdea, type Effort, type Mode } from '../train/cardio'
-import { Btn, Card, Chip, Icon, Ring, Seg, Sheet, Step, col, nf, useBackCloses, useTick } from '../ui/kit'
+import { Btn, Card, Chip, Icon, Ring, Seg, Sheet, Step, col, nf, useBackCloses, useSecond } from '../ui/kit'
 import { back, go, toast } from '../ui/nav'
 import { cheer, chime, native } from '../lib/native'
 
@@ -43,18 +43,21 @@ export function CardioRun() {
 function Running({ s, run }: { s: State; run: Run }) {
   const { plan, t0, paused, skipped } = run, change = (p: Partial<Run>) => useApp.setState(z => ({ run: z.run && { ...z.run, ...p } })), quit = () => { back(); setTimeout(() => useApp.setState({ run: null }), 350) }
   const [end, setEnd] = useState(false), [km, setKm] = useState(''), stepRef = useRef(0)
-  useTick(250, !paused && !end)
+  useSecond(!paused && !end, t0)
   useBackCloses(true, () => setEnd(true))
-  useEffect(() => { native.keepAwake({ on: true }); return () => { native.keepAwake({ on: false }) } }, [])
   const total = plan.steps.reduce((a, x) => a + x.sec, 0), el = Math.max(0, ((paused ?? Date.now()) - t0) / 1000)
   let i = 0, base = 0; while (i < plan.steps.length - 1 && el >= base + plan.steps[i].sec) { base += plan.steps[i].sec; i++ }
   const st = plan.steps[i], left = base + st.sec - el, over = el >= total, did = Math.max(0, el - skipped), min = Math.max(1, Math.round(did / 60))
   useEffect(() => { if (i !== stepRef.current) { stepRef.current = i; chime(st.level === 4 ? [660, 990, 1320] : [880, 660]); cheer() } }, [i]) // eslint-disable-line
   useEffect(() => { if (over) { chime([660, 880, 1100, 1320]); cheer() } }, [over])
+  // The chimes between rounds need the screen on. Once it is paused or done it may go off again.
+  const idle = !!paused || over || end
+  useEffect(() => { native.keepAwake({ on: true, offAfter: idle ? 120 : 0 }) }, [idle])
+  useEffect(() => () => { native.keepAwake({ on: false }) }, [])
   const hot = st.level === 4 && !over
   return <motion.div style={{ ...col('cardio'), position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', padding: 'calc(var(--top) + 14px) 18px calc(var(--bottom) + 22px)' }} animate={{ backgroundColor: hot ? '#ff8fb8' : '#101216', color: hot ? '#14161b' : '#f7f5f0' }}>
     <div className="row between"><Icon label="End" onClick={() => setEnd(true)}><X /></Icon><b>{plan.title}</b><span className="b tnum" style={{ width: 52, textAlign: 'right' }}>{mmss(did)}</span></div>
-    <div className="col center" style={{ flex: 1, justifyContent: 'center', gap: 22 }}><AnimatePresence mode="wait"><motion.h1 key={over ? 'x' : i} initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -20, opacity: 0 }} style={{ fontSize: 38 }}>{over ? 'Time is up' : st.label}</motion.h1></AnimatePresence><Ring size={270} w={20} v={over ? 1 : 1 - left / st.sec} c={hot ? 'var(--dark)' : 'var(--cardio)'} track={hot ? 'rgb(20 22 27 / .16)' : 'var(--card2)'}><div className="xl" style={{ fontSize: 70 }}>{over ? <Check size={90} strokeWidth={3} /> : mmss(Math.ceil(left))}</div></Ring><p className="b center" style={{ maxWidth: 300 }}>{over ? 'Keep going if you like, or save it.' : i + 1 < plan.steps.length ? `Next: ${plan.steps[i + 1].label}, ${mmss(plan.steps[i + 1].sec)}` : 'Almost there'}</p>{!over && <span className="sm" style={{ opacity: .75 }}>{plan.effort === 'intervals' ? `Aim for ${plan.hr[0]} to ${plan.hr[1]} bpm on hard rounds` : plan.how}</span>}</div>
+    <div className="col center" style={{ flex: 1, justifyContent: 'center', gap: 22 }}><AnimatePresence mode="wait"><motion.h1 key={over ? 'x' : i} initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -20, opacity: 0 }} style={{ fontSize: 38 }}>{over ? 'Time is up' : st.label}</motion.h1></AnimatePresence><Ring clock size={270} w={20} v={over ? 1 : 1 - left / st.sec} c={hot ? 'var(--dark)' : 'var(--cardio)'} track={hot ? 'rgb(20 22 27 / .16)' : 'var(--card2)'}><div className="xl" style={{ fontSize: left >= 600 ? 58 : 70 }}>{over ? <Check size={90} strokeWidth={3} /> : mmss(Math.ceil(left))}</div></Ring><p className="b center" style={{ maxWidth: 300 }}>{over ? 'Keep going if you like, or save it.' : i + 1 < plan.steps.length ? `Next: ${plan.steps[i + 1].label}, ${mmss(plan.steps[i + 1].sec)}` : 'Almost there'}</p>{!over && <span className="sm" style={{ opacity: .75 }}>{plan.effort === 'intervals' ? `Aim for ${plan.hr[0]} to ${plan.hr[1]} bpm on hard rounds` : plan.how}</span>}</div>
     <div className="row"><Btn style={{ flex: 1 }} kind={hot ? 'ink' : ''} onClick={() => { if (paused) change({ t0: t0 + Date.now() - paused, paused: null }); else change({ paused: Date.now() }) }}>{paused ? <><Play size={20} fill="currentColor" />Go on</> : <><Pause size={20} fill="currentColor" />Pause</>}</Btn>{!over && i + 1 < plan.steps.length && <Btn kind="soft" label="Skip this part" onClick={() => change({ t0: t0 - left * 1000, skipped: skipped + left })}><SkipForward size={20} /></Btn>}<Btn kind="soft" onClick={() => setEnd(true)}>Finish</Btn></div>
     <Sheet open={end} close={() => setEnd(false)} title="Nice work" c="cardio"><p className="dim">{min} {min === 1 ? 'minute' : 'minutes'}, about {nf(cardioKcal(plan.mode, plan.effort, min, weightNow(s)))} kcal.</p><input className="field" inputMode="decimal" placeholder="Distance in km (optional)" value={km} onChange={x => setKm(x.target.value.replace(',', '.').replace(/[^\d.]/g, ''))} /><Btn full onClick={() => { saveCardio({ mode: plan.mode, effort: plan.effort, minutes: min, km: Number(km) || undefined, kcal: cardioKcal(plan.mode, plan.effort, min, weightNow(s)) }); setEnd(false); quit(); toast('Cardio saved') }}>Save</Btn><Btn full kind="soft" onClick={() => setEnd(false)}>Keep going</Btn><Chip onClick={() => { setEnd(false); quit() }}>Leave without saving</Chip></Sheet>
   </motion.div>

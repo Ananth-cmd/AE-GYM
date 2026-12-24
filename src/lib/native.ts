@@ -21,7 +21,8 @@ interface AePlugin {
   drainSips(): Promise<{ sips: { t: number; ml: number }[] }>
   startRest(o: { seconds: number; title: string; next: string }): Promise<void>
   stopRest(): Promise<void>
-  keepAwake(o: { on: boolean }): Promise<void>
+  /** The screen dims when nobody touches it. offAfter: seconds without a touch until it may go off, 0 for never. */
+  keepAwake(o: { on: boolean; offAfter?: number }): Promise<void>
   save(o: { key: string; json: string }): Promise<void>
   load(): Promise<{ docs: Record<string, string> }>
   wipe(): Promise<void>

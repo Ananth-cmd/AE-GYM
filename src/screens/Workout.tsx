@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion, Reorder } from 'motion/react'
 import { ArrowDown, ArrowUp, Check, ChevronDown, Delete, Dumbbell, Flame, Info as InfoIcon, MoreVertical, Plus, RefreshCw, StickyNote, Trash2, Trophy } from 'lucide-react'
-import { pastFor, useApp, weightNow, type SessionLog } from '../lib/store'
+import { pastFor, useApp, weightNow, type Active, type SessionLog } from '../lib/store'
 import { mmss } from '../lib/dates'
 import { gymKcal } from '../lib/science'
-import { Btn, Card, Chip, Confetti, Icon, Opt, Roll, Sheet, Step, col, kg, nf, spring, useBackCloses, useTick } from '../ui/kit'
+import { Btn, Card, Chip, Confetti, Icon, Opt, Roll, Sheet, Step, col, kg, nf, spring, useBackCloses, useSecond } from '../ui/kit'
 import { BodyMap } from '../ui/BodyMap'
 import { back, swapTo, toast } from '../ui/nav'
 import { cheer, native, tap, thud, tick } from '../lib/native'
@@ -24,13 +24,20 @@ export function Barbell({ total, bar = 20 }: { total: number; bar?: number }) {
 }
 const LETTER: Record<SetKind, string> = { warm: 'W', work: '', drop: 'D', fail: 'F' }, COLOR: Record<SetKind, string> = { warm: 'var(--steps)', work: 'var(--ink)', drop: 'var(--sleep)', fail: 'var(--gym)' }
 
+/** These two change every second. They live apart so the rest of the workout is not redrawn with them. */
+function Clock({ a }: { a: Active }) { useSecond(true, a.t); return <div className="num" style={{ fontSize: 20 }}>{mmss(elapsed(a).seconds)}</div> }
+function RestDock({ a, hide, next }: { a: Active; hide: boolean; next: () => string }) {
+  const left = a.restUntil ? (a.restUntil - Date.now()) / 1000 : 0
+  useSecond(left > 0, a.restUntil)
+  return <AnimatePresence>{left > 0 && !hide && <motion.div key="rest" className="dock" initial={{ y: 200 }} animate={{ y: 0 }} exit={{ y: 200 }} transition={spring} style={{ background: 'var(--gym)', color: 'var(--dark)' }}><div className="row between"><div><b className="sm">Rest</b><div className="xl" style={{ fontSize: 46 }}>{mmss(Math.ceil(left))}</div></div><div className="row" style={{ gap: 7 }}>{([[-15, '-15'], [15, '+15']] as const).map(([d, t]) => <button key={d} className="icon" style={{ background: 'rgb(20 22 27 / .15)', color: 'var(--dark)', width: 54, height: 54, fontWeight: 800 }} aria-label={`${t} seconds`} onClick={() => { tick(); moreRest(d, next()) }}>{t}</button>)}<Btn small kind="ink" onClick={stopRest}>Skip</Btn></div></div><div className="bar" style={{ background: 'rgb(20 22 27 / .16)', marginTop: 10 }}><i style={{ background: 'var(--dark)', width: `${left / (a.restTotal || left) * 100}%`, transition: 'none' }} /></div><p className="sm b" style={{ marginTop: 8 }}>Next: {next()}</p></motion.div>}</AnimatePresence>
+}
 export function Workout() {
   const s = useApp(), a = s.active, [foc, setFoc] = useState<Focus | null>(null), [add, setAdd] = useState(false), [menu, setMenu] = useState<number | null>(null), [swap, setSwap] = useState<number | null>(null), [info, setInfo] = useState<string | null>(null), [end, setEnd] = useState(false), [fire, setFire] = useState(0), [kind, setKind] = useState<[number, number] | null>(null), [note, setNote] = useState<number | null>(null), [sort, setSort] = useState(false)
-  useTick(500)
   useBackCloses(!!foc, () => setFoc(null))
-  useEffect(() => { native.keepAwake({ on: true }); resumeRest(); return () => { native.keepAwake({ on: false }) } }, [])
+  useEffect(() => { resumeRest() }, [])
+  useEffect(() => { if (!s.settings.awake) return; native.keepAwake({ on: true, offAfter: 300 }); return () => { native.keepAwake({ on: false }) } }, [s.settings.awake])
   if (!a) return null
-  const total = a.items.reduce((n, i) => n + i.sets.filter(x => x.kind !== 'warm').length, 0), done = a.items.reduce((n, i) => n + workSets(i.sets).length, 0), left = a.restUntil ? (a.restUntil - Date.now()) / 1000 : 0
+  const total = a.items.reduce((n, i) => n + i.sets.filter(x => x.kind !== 'warm').length, 0), done = a.items.reduce((n, i) => n + workSets(i.sets).length, 0)
   const nextText = () => { const st = useApp.getState().active!; for (const i of st.items) { const x = i.sets.find(y => !y.done); if (x) return `${ex(i.exId).name}${x.kg ? `, ${kg(x.kg)} kg` : ''} × ${x.reps}` } return 'That was the last set' }
   const log = (i: number, j: number) => {
     const it = a.items[i], x = it.sets[j], e = ex(it.exId)
@@ -57,7 +64,7 @@ export function Workout() {
   const leave = () => { const r = finish(); if (r) swapTo('summary', { log: r }); else { back(); toast('Nothing logged, so nothing saved') } }
   const fi = foc && a.items[foc.i], fs = fi?.sets[foc!.j], fe = fi && ex(fi.exId)
   return <div style={{ ...col('gym'), position: 'absolute', inset: 0 }}><Confetti fire={fire} />
-    <header style={{ position: 'absolute', zIndex: 5, top: 0, left: 0, right: 0, padding: 'calc(var(--top) + 10px) 16px 12px', background: 'var(--bg)' }}><div className="row between"><Icon label="Minimise" onClick={back}><ChevronDown /></Icon><div className="center"><b>{a.name}</b><div className="num" style={{ fontSize: 20 }}>{mmss(elapsed(a).seconds)}</div></div><Btn small onClick={() => setEnd(true)}>Finish</Btn></div><div style={{ marginTop: 10 }}><div className="bar" style={{ height: 7 }}><i style={{ width: `${total ? done / total * 100 : 0}%` }} /></div></div></header>
+    <header style={{ position: 'absolute', zIndex: 5, top: 0, left: 0, right: 0, padding: 'calc(var(--top) + 10px) 16px 12px', background: 'var(--bg)' }}><div className="row between"><Icon label="Minimise" onClick={back}><ChevronDown /></Icon><div className="center"><b>{a.name}</b><Clock a={a} /></div><Btn small onClick={() => setEnd(true)}>Finish</Btn></div><div style={{ marginTop: 10 }}><div className="bar" style={{ height: 7 }}><i style={{ width: `${total ? done / total * 100 : 0}%` }} /></div></div></header>
     <div className="page" style={{ paddingTop: 'calc(var(--top) + 104px)', paddingBottom: foc ? 430 : 190 }}>
       {!a.items.length && <Card style={{ textAlign: 'center', alignItems: 'center', padding: 28 }}><Dumbbell size={42} color="var(--gym)" /><h2>What are you training?</h2><p className="dim">Add your first exercise to begin.</p></Card>}
       {a.items.map((it, i) => { const e = ex(it.exId), g = targetFor(s, it.exId, it.todo), past = pastFor(s, it.exId).at(-1), prev = past ? workSets(past.sets) : [], all = it.sets.length > 0 && it.sets.every(x => x.done); let n = 0
@@ -74,8 +81,8 @@ export function Workout() {
       <Btn full kind="soft" onClick={() => setAdd(true)}><Plus size={19} />Add exercise</Btn>
     </div>
 
-    <AnimatePresence>{left > 0 && !foc && <motion.div key="rest" className="dock" initial={{ y: 200 }} animate={{ y: 0 }} exit={{ y: 200 }} transition={spring} style={{ background: 'var(--gym)', color: 'var(--dark)' }}><div className="row between"><div><b className="sm">Rest</b><div className="xl" style={{ fontSize: 46 }}>{mmss(Math.ceil(left))}</div></div><div className="row" style={{ gap: 7 }}>{([[-15, '-15'], [15, '+15']] as const).map(([d, t]) => <button key={d} className="icon" style={{ background: 'rgb(20 22 27 / .15)', color: 'var(--dark)', width: 54, height: 54, fontWeight: 800 }} aria-label={`${t} seconds`} onClick={() => { tick(); moreRest(d, nextText()) }}>{t}</button>)}<Btn small kind="ink" onClick={stopRest}>Skip</Btn></div></div><div className="bar" style={{ background: 'rgb(20 22 27 / .16)', marginTop: 10 }}><i style={{ background: 'var(--dark)', width: `${left / (a.restTotal || left) * 100}%`, transition: 'width .5s linear' }} /></div><p className="sm b" style={{ marginTop: 8 }}>Next: {nextText()}</p></motion.div>}
-      {foc && fs && fe && <motion.div key="keys" className="dock" initial={{ y: 420 }} animate={{ y: 0 }} exit={{ y: 420 }} transition={{ ...spring, damping: 36 }}><div className="row between" style={{ marginBottom: 10 }}><b>{foc.f === 'kg' ? (fe.load === 'db' ? 'Weight in each hand' : fe.load === 'bw' ? 'Added weight' : 'Weight') : foc.f === 'reps' ? 'Reps you did' : 'How many more could you do?'}</b><Icon clear label="Close keypad" onClick={() => setFoc(null)}><ChevronDown /></Icon></div>
+    <RestDock a={a} hide={!!foc} next={nextText} />
+    <AnimatePresence>{foc && fs && fe && <motion.div key="keys" className="dock" initial={{ y: 420 }} animate={{ y: 0 }} exit={{ y: 420 }} transition={{ ...spring, damping: 36 }}><div className="row between" style={{ marginBottom: 10 }}><b>{foc.f === 'kg' ? (fe.load === 'db' ? 'Weight in each hand' : fe.load === 'bw' ? 'Added weight' : 'Weight') : foc.f === 'reps' ? 'Reps you did' : 'How many more could you do?'}</b><Icon clear label="Close keypad" onClick={() => setFoc(null)}><ChevronDown /></Icon></div>
         {foc.f === 'kg' && fe.load === 'bar' && <div style={{ marginBottom: 10 }}><Barbell total={fs.kg} bar={fe.id === 'ez_curl' || fe.id === 'skull' ? 10 : 20} /></div>}
         {foc.f === 'rir' ? <div className="col">{[[0, 'Nothing left, that was failure'], [1, 'One more'], [2, 'Two more'], [3, 'Three more'], [4, 'Four or more, it was easy']].map(([v, t]) => <Opt key={v} on={fs.rir === v} title={String(t)} onClick={() => { editSet(foc.i, foc.j, { rir: v as number }); setFoc(null) }} right={<span className="num">{v === 4 ? '4+' : v}</span>} />)}</div>
           : <div className="keys">{['1', '2', '3', '+', '4', '5', '6', '-', '7', '8', '9', 'next', '.', '0', 'del', 'log'].map(k => <button key={k} className={k === 'log' || k === 'next' ? 'a' : ''} aria-label={{ del: 'Delete', '+': 'More', '-': 'Less', next: 'Next', log: 'Log set' }[k] ?? k} onClick={() => k === '+' ? bump(1) : k === '-' ? bump(-1) : k === 'next' ? (tick(), setFoc({ ...foc, f: foc.f === 'kg' ? 'reps' : fs.kind === 'warm' ? 'kg' : 'rir', raw: null })) : k === 'log' ? log(foc.i, foc.j) : press(k)}>{k === 'del' ? <Delete size={23} /> : k === 'log' ? <Check strokeWidth={3.4} /> : k === 'next' ? 'Next' : k}</button>)}</div>}</motion.div>}</AnimatePresence>

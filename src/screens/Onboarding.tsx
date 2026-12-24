@@ -83,7 +83,7 @@ export function PermissionList() {
     { k: 'activity', name: 'Count my steps', sub: 'Allow physical activity', icon: <Footprints />, c: 'steps', ask: native.askActivity },
     { k: 'usage', name: 'Spot my sleep', sub: 'Find AE GYM in the list, switch it on', icon: <Moon />, c: 'sleep', ask: native.openUsage },
     { k: 'notifications', name: 'Remind me to drink', sub: 'Also shows the rest timer', icon: <Bell />, c: 'water', ask: native.askNotifications },
-    { k: 'battery', name: 'Keep reminders on time', sub: 'Let it run in the background', icon: <Flame />, c: 'cardio', ask: native.openBattery }
+    { k: 'battery', name: 'Keep reminders on time', sub: 'Only needed if they come late', icon: <Flame />, c: 'cardio', ask: native.openBattery }
   ]
   return <div className="col">{rows.map(r => <div key={r.k} style={col(r.c)}><Opt on={perms[r.k]} title={r.name} sub={perms[r.k] ? 'On' : r.sub} icon={r.icon} right={perms[r.k] ? <Check strokeWidth={3} /> : <span className="chip" style={{ minHeight: 34 }}>Allow</span>} onClick={async () => { if (!perms[r.k]) { await r.ask().catch(() => {}); await syncPhone(); useApp.setState({ perms: await native.perms() }) } }} /></div>)}
     <p className="dim sm">Sleep uses only the times your screen turned on and off. The app ignores which apps you use.{isNative ? '' : ' These switches only work in the Android app.'}</p></div>

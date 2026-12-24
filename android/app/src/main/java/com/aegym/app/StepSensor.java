@@ -17,7 +17,7 @@ import java.util.function.Consumer;
 
 /**
  * Reads the phone's own step chip. While the app is open every step arrives as it happens.
- * While it is closed the chip keeps counting by itself, and the background job stores the total every 15 minutes.
+ * While it is closed the chip keeps counting by itself, and the background job stores the total a few times a day.
  */
 final class StepSensor {
     private static StepTally tally;
@@ -35,7 +35,7 @@ final class StepSensor {
     static synchronized void with(Context c, boolean save, Consumer<StepTally> change) {
         change.accept(tally(c));
         long now = SystemClock.elapsedRealtime();
-        if (save || now - savedAt > 5000) { savedAt = now; Store.prefs(c).edit().putString("stepTally", tally.save()).apply(); }
+        if (save || now - savedAt > 30_000) { savedAt = now; Store.prefs(c).edit().putString("stepTally", tally.save()).apply(); }
     }
 
     static synchronized void forget() { tally = null; }

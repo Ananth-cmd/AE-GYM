@@ -18,7 +18,7 @@ export interface Profile {
   days: number; minutes: number; setup: Setup; avoid: Joint[]; priority: Muscle[]; likes: Mode[]
   stepGoal: number; hot: boolean; bed: string; wake: string; createdAt: number
 }
-export interface Settings { cupMl: number; remindWater: boolean; remindMorning: boolean; quiet: boolean; aiOn: boolean; measured: boolean }
+export interface Settings { cupMl: number; remindWater: boolean; remindMorning: boolean; quiet: boolean; awake: boolean; aiOn: boolean; measured: boolean }
 export interface Meal { id: string; t: number; name: string; items: FoodItem[]; thumb?: string; via: 'photo' | 'ai' | 'search' | 'manual' }
 export interface Drink { id: string; t: number; ml: number }
 export interface DayLog extends StepDay { hours?: number[]; sleep?: Night & { manual?: boolean }; water: Drink[]; food: Meal[] }
@@ -35,7 +35,7 @@ interface Data extends Core { days: Record<string, DayLog>; sessions: SessionLog
 interface Live { ready: boolean; perms: Perms; hasKey: boolean; now: number; saveError: boolean; noSteps: boolean }
 export type State = Data & Live
 
-const SETTINGS: Settings = { cupMl: 300, remindWater: true, remindMorning: true, quiet: false, aiOn: true, measured: true }
+const SETTINGS: Settings = { cupMl: 300, remindWater: true, remindMorning: true, quiet: false, awake: true, aiOn: true, measured: true }
 const EMPTY: Data = { run: null, profile: null, settings: SETTINGS, plan: null, weights: [], chat: [], active: null, blockStart: 0, blockShift: 0, best: 0, days: {}, sessions: [], cardio: [] }
 export const useApp = create<State>(() => ({ ...EMPTY, ready: false, perms: { activity: false, usage: false, notifications: false, battery: false }, hasKey: false, now: Date.now(), saveError: false, noSteps: false }))
 const get = useApp.getState, set = useApp.setState
@@ -63,6 +63,8 @@ const merge = (docs: Record<string, unknown>): Data => {
 }
 const written = new Map<string, string>()
 let timer: ReturnType<typeof setTimeout> | undefined
+/** True while a live step comes in. The phone keeps its own step total, so those can be saved in batches. */
+let walking = false
 export async function flush() {
   clearTimeout(timer); timer = undefined
   const s = get()
@@ -85,7 +87,7 @@ export async function boot() {
   const key = await native.getSecret({ key: 'gemini' }).catch(() => ({ value: null }))
   set({ ...merge(parsed), hasKey: !!key.value, ready: true })
   let last = pick(get())
-  useApp.subscribe(s => { const p = pick(s); if (p.some((x, i) => x !== last[i])) { last = p; clearTimeout(timer); timer = setTimeout(flush, 250) } })
+  useApp.subscribe(s => { const p = pick(s); if (p.some((x, i) => x !== last[i])) { last = p; if (walking) { timer ??= setTimeout(flush, 20_000); return } clearTimeout(timer); timer = setTimeout(flush, 250) } })
 }
 const pick = (s: State) => [s.profile, s.settings, s.plan, s.weights, s.chat, s.active, s.run, s.blockStart, s.blockShift, s.best, s.days, s.sessions, s.cardio] as unknown[]
 export const exportAll = () => JSON.stringify({ app: 'AE GYM', version: 1, at: new Date().toISOString(), docs: split(get()) })
@@ -97,7 +99,7 @@ export function readBackup(text: string) {
   return f.docs
 }
 export async function importAll(text: string) { set(merge(readBackup(text))); await flush() }
-export async function eraseAll() { await native.wipe(); written.clear(); await native.setSecret({ key: 'gemini', value: '' }); set({ ...EMPTY, days: {}, sessions: [], cardio: [], hasKey: false }) }
+export async function eraseAll() { await native.wipe(); written.clear(); pushed = ''; await native.setSecret({ key: 'gemini', value: '' }); set({ ...EMPTY, days: {}, sessions: [], cardio: [], hasKey: false }) }
 
 // ---------- reading ----------
 export const day = (s: State, k = dayKey(s.now)) => s.days[k] ?? blankDay()
@@ -171,8 +173,9 @@ export const patchPlan = (f: (p: Plan) => Plan) => set(s => ({ plan: s.plan && f
 export const start = (profile: Profile) => set({ profile, plan: buildPlan(planInput(profile)), weights: [{ key: dayKey(), kg: profile.startKg }], blockStart: Date.now(), blockShift: 0 })
 
 // ---------- phone sensors ----------
-native.addListener('steps', x => { if (get().profile && get().days[x.day]?.counted !== x.steps) editDay(x.day, d => countSteps(d, x.steps)) })
+native.addListener('steps', x => { if (!get().profile || get().days[x.day]?.counted === x.steps) return; walking = true; try { editDay(x.day, d => countSteps(d, x.steps)) } finally { walking = false } })
 
+let sleepAt = 0
 export async function syncPhone() {
   const s = get()
   if (!s.profile) return
@@ -188,15 +191,21 @@ export async function syncPhone() {
       if (r.hours.some(Boolean)) editDay(today, d => ({ ...d, hours: r.hours }))
     }
   } catch (e) { console.error('Steps', e) }
-  if (perms.usage) try {
+  // Reading days of screen times is the heaviest part, so not on every quick look at the app.
+  if (perms.usage && now - sleepAt > 10 * 60_000) try {
+    sleepAt = now
     const { events } = await native.screenEvents({ start: now - 5 * 86_400_000, end: now })
     for (const k of lastDays(4)) { if (get().days[k]?.sleep?.manual) continue; const n = detectNight(events, k, now); if (n) editDay(k, d => ({ ...d, sleep: n })) }
   } catch (e) { console.error('Sleep', e) }
 }
+let pushed = ''
 export function pushReminders() {
   const s = get()
   if (!s.profile) return
   const d = day(s), sip = d.water.at(-1)
-  native.setReminders({ name: s.profile.name, day: dayKey(s.now), targetMl: waterGoal(s), cupMl: s.settings.cupMl, loggedMl: drunk(d), lastSipAt: sip?.t ?? 0, bed: s.profile.bed, wake: s.profile.wake, water: s.settings.remindWater, morning: s.settings.remindMorning }).catch(() => {})
+  const r = { name: s.profile.name, day: dayKey(s.now), targetMl: waterGoal(s), cupMl: s.settings.cupMl, loggedMl: drunk(d), lastSipAt: sip?.t ?? 0, bed: s.profile.bed, wake: s.profile.wake, water: s.settings.remindWater, morning: s.settings.remindMorning }, json = JSON.stringify(r)
+  if (json === pushed) return
+  pushed = json
+  native.setReminders(r).catch(() => { pushed = '' })
 }
 export { gymKcal }

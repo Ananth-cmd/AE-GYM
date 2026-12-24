@@ -15,7 +15,6 @@ import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.AtomicFile;
 import android.util.Base64;
-import android.view.WindowManager;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -73,6 +72,7 @@ public class AePlugin extends Plugin {
     @Override
     protected void handleOnResume() {
         visible = true;
+        Awake.touched();
         if (live) { StepSensor.start(getContext(), this::sendSteps); sendSteps(); }
     }
 
@@ -208,6 +208,7 @@ public class AePlugin extends Plugin {
         e.putLong("lastSipAt", call.getLong("lastSipAt", 0L));
         e.putBoolean("water", call.getBoolean("water", true)).putBoolean("morning", call.getBoolean("morning", true)).apply();
         if (call.getInt("loggedMl", 0) > 0) Notes.manager(getContext()).cancel(Notes.MORNING);
+        ReminderWorker.schedule(getContext());
         call.resolve();
     }
 
@@ -252,9 +253,10 @@ public class AePlugin extends Plugin {
     @PluginMethod
     public void keepAwake(PluginCall call) {
         boolean on = call.getBoolean("on", false);
+        long offAfter = Math.round(call.getDouble("offAfter", 0.0) * 1000);
         getActivity().runOnUiThread(() -> {
-            if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            if (on) Awake.on(getActivity().getWindow(), offAfter);
+            else Awake.off();
         });
         call.resolve();
     }
@@ -302,6 +304,7 @@ public class AePlugin extends Plugin {
         if (files != null) for (File f : files) f.delete();
         Store.prefs(getContext()).edit().clear().apply();
         StepSensor.forget();
+        ReminderWorker.stop(getContext());
         call.resolve();
     }
 
