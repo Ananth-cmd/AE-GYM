@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { BatteryLow, BatteryMedium, BatteryFull, ChevronRight, Dumbbell, Play, Plus, RefreshCw, Search, Sparkles, Trash2, Trophy, Video } from 'lucide-react'
+import { BatteryLow, BatteryMedium, BatteryFull, ChevronRight, Dumbbell, Play, Plus, RefreshCw, Rotate3d, Search, Sparkles, Trash2, Trophy, Video } from 'lucide-react'
 import { advice, newBlock, nextSession, pastFor, patchPlan, planInput, rebuildPlan, sleepOf, day, useApp, week, type SessionLog } from '../lib/store'
 import { dayKey, lastDays, nice } from '../lib/dates'
 import { Btn, Card, Chip, Icon, Line, Opt, Seg, Sheet, col, kg, nf } from '../ui/kit'
@@ -14,6 +14,9 @@ import { e1rm, workSets } from '../train/progression'
 import { begin, targetFor, volumeOf } from '../lib/workout'
 import { AiError, bestMax, tailorPlan } from '../lib/ai'
 
+/** Kept apart from the rest of the app, so the 3D code only loads when a form page is opened. */
+const Viewer = lazy(() => import('../form/Viewer'))
+
 export function Gym() {
   const tab = useNav(s => s.gymTab)
   return <div className="page" style={col(tab === 'cardio' ? 'cardio' : 'gym')}><h1>Gym</h1><Seg v={tab} set={gymTab => useNav.setState({ gymTab })} opts={[['train', 'Train'], ['cardio', 'Cardio'], ['progress', 'Progress']]} />
@@ -21,7 +24,7 @@ export function Gym() {
 }
 
 function Train() {
-  const s = useApp(), plan = s.plan!, w = week(s), next = nextSession(s), rest = advice(s), [open, setOpen] = useState<string | null>(() => useNav.getState().preview), [ai, setAi] = useState(false), [free, setFree] = useState(false)
+  const s = useApp(), plan = s.plan!, w = week(s), next = nextSession(s), rest = advice(s), [open, setOpen] = useState<string | null>(() => useNav.getState().preview), [ai, setAi] = useState(false), [free, setFree] = useState(false), [all, setAll] = useState(false), [form, setForm] = useState<string | null>(null)
   useEffect(() => { useNav.setState({ preview: null }) }, [])
   const v = weeklyVolume([next]), trained = s.sessions.some(x => x.day === dayKey(s.now)), sess = plan.sessions.find(x => x.id === open) ?? null
   return <>
@@ -30,8 +33,9 @@ function Train() {
     <Muscles />
     <div className="row between" style={{ marginTop: 6 }}><h2>{plan.split}</h2><button className="chip" onClick={() => setAi(true)}><Sparkles size={17} color="var(--gym)" />Tailor with AI</button></div>
     {plan.summary && <p className="dim sm">{plan.summary}</p>}
-    <div className="col">{plan.sessions.map(x => <Opt key={x.id} on={x.id === next.id} title={x.name} sub={`${x.focus}, ${x.slots.reduce((a, y) => a + y.sets, 0)} sets`} onClick={() => setOpen(x.id)} icon={<Dumbbell size={21} />} right={<ChevronRight />} />)}<Btn kind="soft" full onClick={() => s.active ? go('workout') : setFree(true)}><Plus size={19} />Empty workout</Btn></div>
+    <div className="col">{plan.sessions.map(x => <Opt key={x.id} on={x.id === next.id} title={x.name} sub={`${x.focus}, ${x.slots.reduce((a, y) => a + y.sets, 0)} sets`} onClick={() => setOpen(x.id)} icon={<Dumbbell size={21} />} right={<ChevronRight />} />)}<Btn kind="soft" full onClick={() => s.active ? go('workout') : setFree(true)}><Plus size={19} />Empty workout</Btn><Btn kind="soft" full onClick={() => setAll(true)}><Rotate3d size={20} />Every exercise in 3D</Btn></div>
     <Sheet open={!!sess} close={() => setOpen(null)} title={sess?.name}>{sess && <Preview sess={sess} close={() => setOpen(null)} />}</Sheet>
+    <Picker open={all} close={() => setAll(false)} title="Every exercise in 3D" look pick={setForm} /><Info id={form} close={() => setForm(null)} />
     <Sheet open={ai} close={() => setAi(false)} title="Tailor my plan"><Tailor close={() => setAi(false)} /></Sheet>
     <Sheet open={free} close={() => setFree(false)} title="Empty workout"><p className="dim">Add whatever you like as you go. It counts towards your weekly muscle balance, but does not move the plan forward.</p><Btn full onClick={() => { begin(null, 'ok'); setFree(false); go('workout') }}>Start</Btn></Sheet>
   </>
@@ -52,29 +56,29 @@ function Preview({ sess, close }: { sess: Session; close: () => void }) {
   const s = useApp(), h = sleepOf(day(s)), short = h > 0 && h < 6, [feel, setFeel] = useState<Readiness>(short ? 'tired' : 'ok'), w = week(s), todo = prescribe(sess, w, feel), [swap, setSwap] = useState<string | null>(null), [info, setInfo] = useState<string | null>(null)
   return <><p className="dim">{sess.focus}. About {estMinutes(todo)} minutes, {todo.reduce((a, x) => a + x.sets, 0)} sets.</p>
     <div className="col" style={{ gap: 8 }}><h3>How do you feel?</h3><div className="grid3">{FEEL.map(f => <button key={f.k} aria-pressed={feel === f.k} className={`opt center ${feel === f.k ? 'on' : ''}`} style={{ flexDirection: 'column', gap: 4, padding: 12, background: feel === f.k ? undefined : 'var(--card2)' }} onClick={() => setFeel(f.k)}><f.icon /><b className="sm">{f.name}</b></button>)}</div>{feel === 'tired' && <p className="dim sm">{short ? `You slept ${h.toFixed(1)} hours. ` : ''}One set less per exercise and an extra rep in reserve. Still a real workout.</p>}</div>
-    <div className="list">{todo.map(x => { const g = targetFor(s, x.exId, x); return <div key={x.exId} className="item"><button className="grow" onClick={() => setInfo(x.exId)}><h3>{ex(x.exId).name}</h3><span className="dim sm">{x.sets} × {x.lo} to {x.hi}{g.kg ? `, ${g.move === 'start' ? 'try ' : ''}${kg(g.kg)} kg${ex(x.exId).load === 'db' ? ' each hand' : ''}` : ''}</span>{x.note && <span className="xs dim" style={{ display: 'block' }}>{x.note}</span>}</button><Icon label={`Swap ${ex(x.exId).name}`} onClick={() => setSwap(x.exId)}><RefreshCw size={18} /></Icon></div> })}</div>
+    <div className="list">{todo.map(x => { const g = targetFor(s, x.exId, x); return <div key={x.exId} className="item"><button className="grow" onClick={() => setInfo(x.exId)}><h3>{ex(x.exId).name}</h3><span className="dim sm">{x.sets} × {x.lo} to {x.hi}{g.kg ? `, ${g.move === 'start' ? 'try ' : ''}${kg(g.kg)} kg${ex(x.exId).load === 'db' ? ' each hand' : ''}` : ''}</span>{x.note && <span className="xs dim" style={{ display: 'block' }}>{x.note}</span>}</button><Icon clear label={`3D form of ${ex(x.exId).name}`} onClick={() => setInfo(x.exId)}><Rotate3d size={21} color="var(--gym)" /></Icon><Icon label={`Swap ${ex(x.exId).name}`} onClick={() => setSwap(x.exId)}><RefreshCw size={18} /></Icon></div> })}</div>
     <Btn full onClick={() => { if (s.active) { close(); go('workout'); return } begin(sess, feel); close(); go('workout') }}><Play size={19} fill="currentColor" />{s.active ? 'Back to current workout' : 'Start workout'}</Btn>
     <Picker open={!!swap} close={() => setSwap(null)} title="Swap for" from={swap ?? undefined} not={sess.slots.map(x => x.exId)} pick={id => { patchPlan(p => swapIn(p, sess.id, swap!, id)); setSwap(null); toast(`${ex(id).name} is in your plan now`) }} />
     <Info id={info} close={() => setInfo(null)} /></>
 }
 export const swapIn = (p: Plan, sid: string, from: string, to: string): Plan => ({ ...p, sessions: p.sessions.map(x => x.id !== sid ? x : { ...x, slots: x.slots.map(y => y.exId !== from ? y : { ...y, exId: to, lo: ex(to).reps[0], hi: ex(to).reps[1], note: undefined, role: !ex(to).compound ? 'iso' : y.role === 'iso' ? 'second' : y.role, rest: REST[!ex(to).compound ? 'iso' : y.role === 'iso' ? 'second' : y.role] }) }) })
 
-export function Picker({ open, close, title, from, not = [], pick }: { open: boolean; close: () => void; title: string; from?: string; not?: string[]; pick: (id: string) => void }) {
-  const p = useApp(s => s.profile!), [q, setQ] = useState(''), [m, setM] = useState<Muscle | null>(null), [all, setAll] = useState(false)
+export function Picker({ open, close, title, from, not = [], pick, look }: { open: boolean; close: () => void; title: string; from?: string; not?: string[]; look?: boolean; pick: (id: string) => void }) {
+  const p = useApp(s => s.profile!), [q, setQ] = useState(''), [m, setM] = useState<Muscle | null>(null), [all, setAll] = useState(!!look)
   const base = from && !q && !m ? swapsFor(from, p.setup, p.avoid) : EXERCISES.filter(e => all || usable(e, p.setup, p.avoid))
   const list = base.filter(e => !not.includes(e.id) && (!q || q.toLowerCase().split(' ').every(w => e.name.toLowerCase().includes(w))) && (!m || e.primary.includes(m)))
   return <Sheet open={open} close={close} title={title}><label className="row field" style={{ padding: '0 14px' }}><Search size={19} className="dim" /><input style={{ border: 0, background: 'none', outline: 0, flex: 1, height: 48 }} placeholder="Search exercises" value={q} onChange={e => setQ(e.target.value)} /></label><div className="hs" style={{ margin: '0 -18px', padding: '0 18px' }}>{MUSCLES.filter(x => x !== 'lower_back' && x !== 'forearms').map(x => <Chip key={x} on={m === x} onClick={() => setM(m === x ? null : x)}>{MUSCLE_NAME[x]}</Chip>)}</div>
-    <div className="list" style={{ minHeight: 260 }}>{list.map(e => <button key={e.id} className="item" onClick={() => { pick(e.id); setQ(''); setM(null) }}><span className="grow"><h3>{e.name}</h3><span className="dim sm">{e.primary.map(x => MUSCLE_NAME[x]).join(', ')}{e.compound ? ', big lift' : ''}</span></span><Plus size={20} className="dim" /></button>)}{!list.length && <p className="dim" style={{ padding: '20px 0' }}>Nothing matches. Try another word{all ? '.' : ', or show everything.'}</p>}</div>
+    <div className="list" style={{ minHeight: 260 }}>{list.map(e => <button key={e.id} className="item" onClick={() => { pick(e.id); if (!look) { setQ(''); setM(null) } }}><span className="grow"><h3>{e.name}</h3><span className="dim sm">{e.primary.map(x => MUSCLE_NAME[x]).join(', ')}{e.compound ? ', big lift' : ''}</span></span>{look ? <Rotate3d size={21} color="var(--gym)" /> : <Plus size={20} className="dim" />}</button>)}{!list.length && <p className="dim" style={{ padding: '20px 0' }}>Nothing matches. Try another word{all ? '.' : ', or show everything.'}</p>}</div>
     {!all && <Btn kind="soft" full small onClick={() => setAll(true)}>Show exercises outside my setup too</Btn>}</Sheet>
 }
 
 export function Info({ id, close }: { id: string | null; close: () => void }) {
-  const s = useApp(), [keep, setKeep] = useState(id)
+  const s = useApp(), [keep, setKeep] = useState(id), [flat, setFlat] = useState(false)
   if (id && id !== keep) setKeep(id)
   const e = ex(id ?? keep ?? 'bench'), past = pastFor(s, e.id), pts = past.map(h => ({ x: h.t, y: Math.max(0, ...workSets(h.sets).map(x => e.load === 'bw' && !x.kg ? x.reps : e1rm(x.kg, x.reps))) })).filter(p => p.y > 0), back = e.primary.some(m => ['lats', 'upper_back', 'rear_delt', 'triceps', 'hamstrings', 'glutes', 'lower_back'].includes(m)), bw = e.load === 'bw'
-  return <Sheet open={!!id} close={close} title={e.name}><div className="row" style={{ gap: 18 }}><BodyMap side={back ? 'back' : 'front'} h={190} fill={m => e.primary.includes(m) ? 'var(--gym)' : e.secondary.includes(m) ? '#8a4735' : undefined} /><div className="col grow"><ol className="col" style={{ gap: 12 }}>{e.cues.map(c => <li key={c} className="b sm">{c}</li>)}</ol></div></div>
+  return <Sheet open={!!id} close={close} title={e.name}>{!flat && !e.custom && e.cues.length === 3 ? <Suspense fallback={<div className="stage" />}><Viewer e={e} fail={() => setFlat(true)} /></Suspense> : <div className="row" style={{ gap: 18 }}><BodyMap side={back ? 'back' : 'front'} h={190} fill={m => e.primary.includes(m) ? 'var(--gym)' : e.secondary.includes(m) ? '#8a4735' : undefined} /><div className="col grow"><ol className="col" style={{ gap: 12 }}>{e.cues.map(c => <li key={c} className="b sm">{c}</li>)}</ol></div></div>}
     <p className="dim sm">Works {e.primary.map(m => MUSCLE_NAME[m].toLowerCase()).join(' and ')}{e.secondary.length ? `, helped by ${e.secondary.map(m => MUSCLE_NAME[m].toLowerCase()).join(', ')}` : ''}.</p>
-    <a className="btn soft full" href={formVideo(e)} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}><Video size={20} />Watch technique on YouTube</a>
+    <a className="btn soft full" href={formVideo(e)} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}><Video size={20} />Still not clear? See it on YouTube</a>
     {pts.length > 1 ? <div><h3 style={{ marginBottom: 8 }}>{bw ? 'Best set over time' : 'Estimated one-rep max'}</h3><Line c="gym" pts={pts.map(p => ({ ...p, tip: `${Math.round(p.y)} ${bw ? '' : 'kg'} on ${nice(dayKey(p.x))}` }))} f={n => nf(n)} /></div> : <p className="dim sm">Log this twice and your strength curve shows up here.</p>}
     {past.length > 0 && <div className="list">{[...past].reverse().slice(0, 5).map(h => <div key={h.t} className="item between"><b className="sm">{nice(dayKey(h.t))}</b><span className="dim sm tnum" style={{ textAlign: 'right' }}>{workSets(h.sets).map(x => x.kg ? `${kg(x.kg)}×${x.reps}` : x.reps).join('  ')}</span></div>)}</div>}</Sheet>
 }
