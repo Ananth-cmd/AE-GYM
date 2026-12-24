@@ -1,0 +1,24 @@
+import { create } from 'zustand'
+import { tick } from '../lib/native'
+export type Tab = 'today' | 'gym' | 'food' | 'coach' | 'you'
+export type ScreenName = 'steps' | 'sleep' | 'water' | 'workout' | 'summary' | 'cardioRun' | 'science' | 'plan' | 'editProfile' | 'addFood'
+export interface Screen { name: ScreenName; id: number; p?: Record<string, unknown> }
+interface Nav { tab: Tab; stack: Screen[]; toast: { text: string; id: number } | null; gymTab: 'train' | 'cardio' | 'progress'; closers: (() => void)[]; preview: string | null }
+export const useNav = create<Nav>(() => ({ tab: 'today', stack: [], toast: null, gymTab: 'train', closers: [], preview: null }))
+/** Jump from Home straight to today's session sheet. */
+export const previewSession = (id: string) => { useNav.setState({ preview: id }); openTab('gym', 'train') }
+let n = 0
+export const go = (name: ScreenName, p?: Record<string, unknown>) => { tick(); useNav.setState(s => ({ stack: [...s.stack.filter(x => x.name !== name), { name, p, id: ++n }] })) }
+export const back = () => useNav.setState(s => ({ stack: s.stack.slice(0, -1) }))
+export const swapTo = (name: ScreenName, p?: Record<string, unknown>) => useNav.setState(s => ({ stack: [...s.stack.slice(0, -1), { name, p, id: ++n }] }))
+export const openTab = (tab: Tab, gymTab?: Nav['gymTab']) => { tick(); useNav.setState(s => ({ tab, stack: [], gymTab: gymTab ?? s.gymTab })) }
+let t: ReturnType<typeof setTimeout>
+export const toast = (text: string) => { clearTimeout(t); useNav.setState({ toast: { text, id: ++n } }); t = setTimeout(() => useNav.setState({ toast: null }), 3200) }
+/** Android back button: close the top sheet, then the top screen, then go home. Returns false when there is nothing left. */
+export function goBack() {
+  const s = useNav.getState()
+  if (s.closers.length) { s.closers[s.closers.length - 1](); return true }
+  if (s.stack.length) { back(); return true }
+  if (s.tab !== 'today') { openTab('today'); return true }
+  return false
+}

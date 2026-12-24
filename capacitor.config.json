@@ -1,0 +1,8 @@
+{
+  "appId": "com.aegym.app",
+  "appName": "AE GYM",
+  "webDir": "dist",
+  "backgroundColor": "#101216",
+  "android": { "allowMixedContent": false },
+  "plugins": { "SystemBars": { "style": "DARK", "initialViewportFitValueHint": "cover" } }
+}
