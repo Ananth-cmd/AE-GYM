@@ -25,6 +25,7 @@ public class ReminderWorker extends Worker {
     @NonNull
     @Override
     public Result doWork() {
+        Store.clearPhotos(getApplicationContext());
         check(getApplicationContext(), System.currentTimeMillis());
         return Result.success();
     }

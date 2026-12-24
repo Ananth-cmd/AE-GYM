@@ -4,13 +4,25 @@ A personal, all-in-one fitness app for Android: training, food, water, steps, sl
 
 ## Install on your phone
 
-1. Copy `AE-GYM.apk` to the phone (USB, Google Drive or a message to yourself).
-2. Open it there and allow installs from that app when Android asks.
-3. Open AE GYM, answer the setup questions, then switch on the four permissions.
+1. Connect the phone by USB, choose "File transfer", and copy `AE-GYM.apk` into its Download folder.
+2. On the phone, open it from the Files app. Allow installs from that app when Android asks, then tap Install.
+3. Go back to that setting and switch it off again.
+4. Open AE GYM, answer the setup questions, then switch on the four permissions.
 
 If Android greys out "Spot my sleep" with a "Restricted setting" message, open Settings, Apps, AE GYM, tap the three dots at the top right and choose "Allow restricted settings". Then try again.
 
 To update later, install the new APK over the old one. Your data stays.
+
+Google plans to limit apps from unverified developers worldwide in 2027. If the phone refuses the app then, either install by USB with `adb install -r AE-GYM.apk`, or switch on "Apps from unverified developers" in Developer options (one-day wait). Details: https://developer.android.com/developer-verification/guides/faq
+
+## Security
+
+- The app can only connect to Google's Gemini address, always encrypted, and only runs its own code.
+- It has no access to contacts, messages, location, microphone, files or other apps' data. Food photos use the phone's own camera app and picker.
+- Usage access is used only for screen on and off times. It is the most sensitive permission, so leave it off and type sleep in by hand if you prefer.
+- Automatic cloud backup is off. The only copy of your data is the backup file you save yourself, which is not encrypted, so keep it somewhere private.
+- The Gemini key is encrypted with a key held by the phone and is never part of a backup file.
+- Camera photos from food scans are deleted soon after.
 
 ## Turn on the AI (free, optional)
 
@@ -48,7 +60,7 @@ npm test
 npm run apk     # builds AE-GYM.apk
 ```
 
-The APK is signed with this computer's Android debug key (`~/.android/debug.keystore`). Android only installs an update signed with the same key, so on another computer copy that file over first. Otherwise save a backup in the app, uninstall, install, and restore with "I have a backup".
+The first build makes a private signing key in `.aegym` in your home folder, outside this project. Android only installs an update signed with the same key, so keep a private copy of that folder and never share or commit it. If it is lost, save a backup in the app, uninstall, install, and restore with "I have a backup".
 
 ## Where things are
 

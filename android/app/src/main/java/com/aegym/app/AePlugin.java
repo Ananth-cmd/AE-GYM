@@ -60,6 +60,7 @@ public class AePlugin extends Plugin {
     @Override
     public void load() {
         visible = true;
+        Store.clearPhotos(getContext());
         ReminderWorker.schedule(getContext());
         Notes.manager(getContext());
     }

@@ -5,7 +5,9 @@ import android.app.usage.UsageEvents;
 import android.app.usage.UsageStatsManager;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Environment;
 import android.os.Process;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
@@ -25,6 +27,13 @@ final class Store {
         Calendar k = Calendar.getInstance();
         k.setTimeInMillis(t);
         return String.format(Locale.US, "%04d-%02d-%02d", k.get(Calendar.YEAR), k.get(Calendar.MONTH) + 1, k.get(Calendar.DAY_OF_MONTH));
+    }
+
+    /** The camera app leaves its photo behind after a food scan. Ten minutes later nothing needs it. */
+    static void clearPhotos(Context c) {
+        File dir = c.getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+        File[] photos = dir == null ? null : dir.listFiles();
+        if (photos != null) for (File f : photos) if (System.currentTimeMillis() - f.lastModified() > 10 * MIN) f.delete();
     }
 
     /** "HH:MM" today as a timestamp. */
