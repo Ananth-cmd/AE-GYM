@@ -40,7 +40,7 @@ The key is stored encrypted on the phone. Google may use what you send on the fr
 |---|---|
 | Steps | Counted live by the phone's own step chip. Google Play services fills in anything missed while the app was closed. Tap the number to type your own |
 | Sleep | The longest stretch with the screen off at night. A short check in the middle of the night does not split it |
-| Water | Daily target from your body and training, spread from waking to 90 minutes before bed |
+| Water | Daily target from your body and training, spread from waking to 90 minutes before bed. Only what you tap is counted, in the app or on a reminder |
 | Calories | Mifflin-St Jeor plus activity at first, then corrected from your own weight trend and food log |
 | Training | 2 to 6 days a week in six-week blocks: an easier first week, building weeks, then a deload |
 | Progression | Add reps to the top of the range, then add weight. Later sets adjust to how the last one went |

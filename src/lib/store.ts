@@ -114,7 +114,8 @@ export function learned(s: State) {
 }
 export const goals = (s: State) => targets(bodyOf(s.profile!, weightNow(s)), learned(s)?.tdee)
 export const eaten = (d: DayLog) => sum(d.food.flatMap(m => m.items))
-export const drunk = (d: DayLog) => d.water.reduce((a, w) => a + w.ml, 0) + d.food.reduce((a, m) => a + sum(m.items).waterMl, 0)
+/** Only what was tapped, in the app or on a reminder. Drinks inside a logged meal are food, they never fill the tank by themselves. */
+export const drunk = (d: DayLog) => d.water.reduce((a, w) => a + w.ml, 0)
 export const sessionsOn = (s: State, k: string) => s.sessions.filter(x => x.day === k)
 export const cardioOn = (s: State, k: string) => s.cardio.filter(x => x.day === k)
 export const trainMin = (s: State, k: string) => sessionsOn(s, k).reduce((a, x) => a + x.minutes, 0)
