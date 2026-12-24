@@ -1,3 +1,4 @@
+import { countSteps, type StepDay } from './steps'
 import { create } from 'zustand'
 import { addDays, dayKey, lastDays } from './dates'
 import { native, type Perms } from './native'
@@ -20,7 +21,7 @@ export interface Profile {
 export interface Settings { cupMl: number; remindWater: boolean; remindMorning: boolean; quiet: boolean; aiOn: boolean; measured: boolean }
 export interface Meal { id: string; t: number; name: string; items: FoodItem[]; thumb?: string; via: 'photo' | 'ai' | 'search' | 'manual' }
 export interface Drink { id: string; t: number; ml: number }
-export interface DayLog { steps: number; hours?: number[]; sleep?: Night & { manual?: boolean }; water: Drink[]; food: Meal[] }
+export interface DayLog extends StepDay { hours?: number[]; sleep?: Night & { manual?: boolean }; water: Drink[]; food: Meal[] }
 export interface Weigh { key: string; kg: number; waist?: number }
 export interface ItemLog { exId: string; sets: SetLog[]; todo?: Todo; note?: string }
 export interface SessionLog { id: string; t: number; day: string; minutes: number; name: string; kind: Kind | 'free'; planId?: string; items: ItemLog[]; prs: number }
@@ -170,6 +171,8 @@ export const patchPlan = (f: (p: Plan) => Plan) => set(s => ({ plan: s.plan && f
 export const start = (profile: Profile) => set({ profile, plan: buildPlan(planInput(profile)), weights: [{ key: dayKey(), kg: profile.startKg }], blockStart: Date.now(), blockShift: 0 })
 
 // ---------- phone sensors ----------
+native.addListener('steps', x => { if (get().profile && get().days[x.day]?.counted !== x.steps) editDay(x.day, d => countSteps(d, x.steps)) })
+
 export async function syncPhone() {
   const s = get()
   if (!s.profile) return
@@ -178,11 +181,12 @@ export async function syncPhone() {
   const { sips } = await native.drainSips().catch(() => ({ sips: [] }))
   sips.forEach(x => addWater(x.ml, x.t))
   if (perms.activity) try {
-    const from = lastDays(9)[0], start = new Date(from + 'T00:00').getTime()
-    const [byDay, byHour] = await Promise.all([native.steps({ start, end: now, bucket: 'day' }), native.steps({ start: new Date(today + 'T00:00').getTime(), end: now, bucket: 'hour' })])
-    set({ noSteps: byDay.source === 'none' })
-    for (const b of byDay.buckets) { const k = dayKey(b.t); if (b.steps > (get().days[k]?.steps ?? 0)) editDay(k, d => ({ ...d, steps: b.steps })) }
-    if (byHour.buckets.length) { const hours = Array(24).fill(0) as number[]; for (const b of byHour.buckets) hours[new Date(b.t).getHours()] += b.steps; editDay(today, d => ({ ...d, hours, steps: Math.max(d.steps, hours.reduce((a, x) => a + x, 0)) })) }
+    const from = lastDays(9)[0], r = await native.steps({ start: new Date(from + 'T00:00').getTime(), known: get().days[today]?.counted ?? 0 })
+    set({ noSteps: r.source === 'none' })
+    if (r.source !== 'none') {
+      for (const x of r.days) if (x.day >= from && (x.day === today || x.steps > (get().days[x.day]?.counted ?? 0))) editDay(x.day, d => countSteps(d, x.steps))
+      if (r.hours.some(Boolean)) editDay(today, d => ({ ...d, hours: r.hours }))
+    }
   } catch (e) { console.error('Steps', e) }
   if (perms.usage) try {
     const { events } = await native.screenEvents({ start: now - 5 * 86_400_000, end: now })

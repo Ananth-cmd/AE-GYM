@@ -153,7 +153,7 @@ export function blockWeek(completed: number, daysPerWeek: number, experience: Ex
   const n = Math.floor(completed / Math.max(1, daysPerWeek)) % 6
   const rir = (experience === 'beginner' ? [3, 3, 2, 2, 2, 4] : [3, 2, 2, 1, 1, 4])[n]
   const label = ['Ease in', 'Build', 'Build', 'Hard', 'Peak', 'Deload'][n]
-  const why = ['Slightly fewer sets while your joints and technique settle in.', 'Full sets, stopping two or three reps before failure.', 'Same sets, beat last week by a rep or a little weight.', 'Closer to failure now, so each set counts for more.', 'Your hardest week. Isolation moves can go all the way.', 'Half the sets and lighter weights so fatigue drops and strength shows.'][n]
+  const why = ['Slightly fewer sets while your joints and technique settle in.', 'Full sets, stopping two or three reps before failure.', 'Same sets, beat last week by a rep or a little weight.', 'Closer to failure now, so each set counts for more.', 'Your hardest week. Isolation moves can go all the way.', 'Half the sets and lighter weights, to rest your joints and head. You will not lose muscle.'][n]
   return { n: n + 1, label, rir, setMul: n === 0 ? 0.8 : n === 5 ? 0.5 : 1, loadMul: n === 5 ? 0.9 : 1, why }
 }
 

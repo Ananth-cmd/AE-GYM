@@ -9,6 +9,7 @@ import androidx.work.WorkManager;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /** Runs about every 15 minutes. Spots waking up, and nudges when water falls behind. */
@@ -26,6 +27,9 @@ public class ReminderWorker extends Worker {
     @Override
     public Result doWork() {
         Store.clearPhotos(getApplicationContext());
+        CountDownLatch read = new CountDownLatch(1);
+        StepSensor.read(getApplicationContext(), chip -> read.countDown());
+        try { read.await(4, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         check(getApplicationContext(), System.currentTimeMillis());
         return Result.success();
     }
@@ -33,7 +37,6 @@ public class ReminderWorker extends Worker {
     static void check(Context c, long now) {
         SharedPreferences p = Store.prefs(c);
         if (!p.contains("targetMl")) return;
-        StepSensor.sampleIfUsed(c);
         String today = Store.day(now);
         int cup = p.getInt("cupMl", 300), target = p.getInt("targetMl", 2000);
         int logged = today.equals(p.getString("day", "")) ? p.getInt("loggedMl", 0) : 0;

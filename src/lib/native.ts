@@ -13,7 +13,9 @@ interface AePlugin {
   askNotifications(): Promise<Perms>
   openUsage(): Promise<void>
   openBattery(): Promise<void>
-  steps(o: { start: number; end: number; bucket: 'hour' | 'day' }): Promise<{ buckets: { t: number; steps: number }[]; source: string }>
+  steps(o: { start: number; known: number }): Promise<{ days: { day: string; steps: number }[]; hours: number[]; source: 'chip' | 'log' | 'none' }>
+  /** Every step while the app is open. */
+  addListener(name: 'steps', f: (x: { day: string; steps: number }) => void): Promise<unknown>
   screenEvents(o: { start: number; end: number }): Promise<{ events: ScreenEvent[] }>
   setReminders(o: ReminderConfig): Promise<void>
   drainSips(): Promise<{ sips: { t: number; ml: number }[] }>
@@ -35,7 +37,7 @@ const web: AePlugin = {
   perms: async () => ({ activity: false, usage: false, notifications: false, battery: false }),
   askActivity: async () => web.perms(), askNotifications: async () => web.perms(),
   openUsage: async () => {}, openBattery: async () => {},
-  steps: async () => ({ buckets: [], source: 'none' }), screenEvents: async () => ({ events: [] }),
+  steps: async () => ({ days: [], hours: [], source: 'none' }), addListener: async () => {}, screenEvents: async () => ({ events: [] }),
   setReminders: async () => {}, drainSips: async () => ({ sips: [] }), startRest: async () => {}, stopRest: async () => {}, keepAwake: async () => {},
   save: async ({ key, json }) => { try { localStorage.setItem(NS + key, json) } catch { /* storage full or blocked in the browser preview */ } },
   load: async () => ({ docs: Object.fromEntries(Object.keys(localStorage).filter(k => k.startsWith(NS)).map(k => [k.slice(NS.length), localStorage.getItem(k)!])) }),

@@ -38,7 +38,7 @@ The key is stored encrypted on the phone. Google may use what you send on the fr
 
 | Part | What it does |
 |---|---|
-| Steps | Read from the phone's own counter through Google Play services, with the hardware sensor as backup |
+| Steps | Counted live by the phone's own step chip. Google Play services fills in anything missed while the app was closed. Tap the number to type your own |
 | Sleep | The longest stretch with the screen off at night. A short check in the middle of the night does not split it |
 | Water | Daily target from your body and training, spread from waking to 90 minutes before bed |
 | Calories | Mifflin-St Jeor plus activity at first, then corrected from your own weight trend and food log |

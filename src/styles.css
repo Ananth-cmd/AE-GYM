@@ -81,3 +81,4 @@ button.tile { display: flex; flex-direction: column; align-items: stretch; justi
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important } }
 @media (max-width: 350px) { h1 { font-size: 27px } .btn { padding: 0 14px } }
 .sheet .body > .chip, .in > .chip, .in > .col > .chip { align-self: center; justify-content: center }
+.type { width: 74px; min-height: 44px; border: 0; border-bottom: 2px solid var(--c); background: none; color: inherit; text-align: center; outline: 0; padding: 0 } .type::placeholder { color: var(--dim) }

@@ -27,9 +27,12 @@ export function Seg<T extends string>({ v, set, opts }: { v: T; set: (v: T) => v
   return <div className="seg" role="tablist">{opts.map(([k, name]) => <button key={k} role="tab" aria-selected={v === k} className={v === k ? 'on' : ''} onClick={() => { tick(); set(k) }}>{v === k && <motion.i layoutId={id} transition={spring} />}<span>{name}</span></button>)}</div>
 }
 export const Opt = ({ on, onClick, title, sub, icon, right }: { on?: boolean; onClick: () => void; title: string; sub?: string; icon?: ReactNode; right?: ReactNode }) => <button className={`opt ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => { tap(); onClick() }}>{icon}<span className="grow"><h3>{title}</h3>{sub && <span className="dim sm">{sub}</span>}</span>{right}</button>
-export function Step({ v, set, min, max, by = 1, f = String, label }: { v: number; set: (n: number) => void; min: number; max: number; by?: number; f?: (n: number) => string; label: string }) {
+/** Plus and minus, or tap the number and type it. */
+export function Step({ v, set, min, max, by = 1, f = String, label, typed = true }: { v: number; set: (n: number) => void; min: number; max: number; by?: number; f?: (n: number) => string; label: string; typed?: boolean }) {
+  const [text, setText] = useState<string | null>(null)
+  const done = () => { const n = parseFloat((text ?? '').replace(',', '.')); setText(null); if (Number.isFinite(n)) set(Math.min(max, Math.max(min, by % 1 ? Math.round(n * 100) / 100 : Math.round(n)))) }
   const go = (d: number) => { const n = Math.min(max, Math.max(min, Math.round((v + d) * 100) / 100)); if (n !== v) { tick(); set(n) } }
-  return <div className="row"><Icon label={`Less ${label}`} onClick={() => go(-by)}><Minus size={20} /></Icon><span className="num grow center" style={{ fontSize: 21, minWidth: 74 }}>{f(v)}</span><Icon label={`More ${label}`} onClick={() => go(by)}><Plus size={20} /></Icon></div>
+  return <div className="row"><Icon label={`Less ${label}`} onClick={() => go(-by)}><Minus size={20} /></Icon>{text !== null ? <input className="num grow type" style={{ fontSize: 21 }} autoFocus inputMode="decimal" aria-label={`Type ${label}`} placeholder={String(v)} value={text} onChange={e => setText(e.target.value.replace(/[^\d.,]/g, ''))} onBlur={done} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} /> : typed ? <button className="num grow center" style={{ fontSize: 21, minWidth: 74, minHeight: 44, textAlign: 'center' }} aria-label={`${label}, ${f(v)}, tap to type`} onClick={() => setText('')}>{f(v)}</button> : <span className="num grow center" style={{ fontSize: 21, minWidth: 74 }}>{f(v)}</span>}<Icon label={`More ${label}`} onClick={() => go(by)}><Plus size={20} /></Icon></div>
 }
 export const Bar = ({ v, c }: { v: number; c?: string }) => <div className="bar"><i style={{ width: `${Math.min(100, Math.max(0, v * 100))}%`, background: c }} /></div>
 

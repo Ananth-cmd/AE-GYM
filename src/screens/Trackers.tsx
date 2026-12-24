@@ -5,26 +5,36 @@ import { addWater, bodyOf, burned, day, dropWater, drunk, editDay, setProfile, s
 import { addDays, at, clock, dayKey, dur, hhmm, lastDays, nice, weekday } from '../lib/dates'
 import { asleepMs, sleepScore } from '../lib/sleep'
 import { stepsKm } from '../lib/science'
+import { fixSteps } from '../lib/steps'
 import { waterPlan } from '../lib/water'
-import { Bars, Btn, Card, Chip, Icon, Roll, Screen, Sheet, Step, Wave, nf } from '../ui/kit'
+import { Bars, Btn, Card, Chip, Icon, Roll, Screen, Seg, Sheet, Step, Wave, nf } from '../ui/kit'
 import { chime, native, thud } from '../lib/native'
 import { Track } from './Today'
 import { toast } from '../ui/nav'
 
+function TypeSteps({ close }: { close: () => void }) {
+  const s = useApp(), today = dayKey(s.now), [which, setWhich] = useState<'today' | 'yesterday'>('today'), k = which === 'today' ? today : addDays(today, -1), d = day(s, k)
+  const [text, setText] = useState(''), n = parseInt(text, 10), fix = d.fix ?? 0
+  const save = () => { editDay(k, x => fixSteps(x, Math.min(100_000, n))); toast(`${nf(Math.min(100_000, n))} steps saved`); close() }
+  return <><Seg v={which} set={x => { setWhich(x); setText('') }} opts={[['today', 'Today'], ['yesterday', 'Yesterday']]} />
+    <input className="field num" style={{ fontSize: 34, minHeight: 76, textAlign: 'center' }} autoFocus inputMode="numeric" aria-label="Steps" placeholder={nf(d.steps)} value={text} onChange={e => setText(e.target.value.replace(/\D/g, '').slice(0, 6))} onKeyDown={e => { if (e.key === 'Enter' && n >= 0) save() }} />
+    <p className="dim sm">{d.counted ? `Your phone counted ${nf(d.counted)}${fix ? `, and you ${fix > 0 ? 'added' : 'took off'} ${nf(Math.abs(fix))}` : ''}. ` : ''}{which === 'today' ? 'New steps keep adding on top of the number you type.' : ''}</p>
+    <Btn full disabled={!(n >= 0)} onClick={save}>Save</Btn>{!!d.counted && !!fix && <Btn full kind="soft" onClick={() => { editDay(k, x => fixSteps(x, x.counted ?? 0)); toast('Back to the phone count'); close() }}>Use the phone's count</Btn>}</>
+}
 export function Steps() {
   const s = useApp(), k = dayKey(s.now), d = day(s, k), p = s.profile!, b = burned(s, k), kg = weightNow(s), body = bodyOf(p, kg)
   const wk = lastDays(7, k).map(x => { const v = s.days[x]?.steps ?? 0; return { k: x, label: weekday(x, 'narrow'), v, tip: `${nice(x)}: ${nf(v)}` } }), km = stepsKm(d.steps, body.heightCm)
   const parts = [['Staying alive', b.rest, 'var(--dim)'], ['Steps', b.steps, 'var(--steps)'], ['Gym', b.gym, 'var(--gym)'], ['Cardio', b.cardio, 'var(--cardio)']] as const
   const [edit, setEdit] = useState(false), left = p.stepGoal - d.steps
-  return <Screen c="steps" title="Steps" hero={<div className="center"><Track v={d.steps / p.stepGoal} h={210} w={9}><div className="center"><div className="xl" style={{ fontSize: 50 }}><Roll v={d.steps} /></div><b>of {nf(p.stepGoal)}</b></div></Track><p className="b" style={{ marginTop: 14 }}>{left > 0 ? `About ${Math.ceil(left / 110)} minutes of walking to go` : 'Goal done. Anything more is a bonus.'}</p></div>}>
+  return <Screen c="steps" title="Steps" hero={<div className="center"><Track v={d.steps / p.stepGoal} h={210} w={9}><button className="center" aria-label={`${nf(d.steps)} steps, tap to change`} onClick={() => setEdit(true)}><div className="xl" style={{ fontSize: 50 }}>{nf(d.steps)}</div><b className="row" style={{ justifyContent: 'center', gap: 6 }}>of {nf(p.stepGoal)}<Pencil size={15} /></b></button></Track><p className="b" style={{ marginTop: 14 }}>{left > 0 ? `About ${Math.ceil(left / 110)} minutes of walking to go` : 'Goal done. Anything more is a bonus.'}</p></div>}>
     {!s.perms.activity && <Card title="Turn on step counting"><p className="dim">Your phone counts steps in the background, even when this app is closed.</p><Btn full onClick={async () => { await native.askActivity(); syncPhone() }}>Allow steps</Btn></Card>}
     {s.perms.activity && s.noSteps && <Card title="No steps coming in"><p className="dim">Your phone is not reporting any steps. Update Google Play services in the Play Store and reopen the app. Until then you can type today's count in at the bottom.</p></Card>}
     <Card title="Burnt today" right={<span className="num" style={{ fontSize: 22 }}><Roll v={b.total} /> kcal</span>}><div style={{ display: 'flex', gap: 2, height: 22 }}>{parts.filter(x => x[1] > 0).map(([n, v, c]) => <motion.span key={n} initial={{ width: 0 }} animate={{ width: `${v / b.total * 100}%` }} style={{ background: c, borderRadius: 5 }} />)}</div><div className="col" style={{ gap: 6 }}>{parts.map(([n, v, c]) => <div key={n} className="row between"><span className="row"><i style={{ width: 13, height: 13, borderRadius: 4, background: c }} />{n}</span><b className="tnum">{nf(v)}</b></div>)}</div><p className="dim sm">Counted up to now. "Staying alive" is what your body burns by itself, and it is usually the biggest part.</p></Card>
     {d.hours && <Card title="Through the day"><Bars c="steps" h={96} data={d.hours.map((v, i) => ({ k: String(i), label: i % 6 === 0 ? `${i}:00` : '', v, tip: `${i}:00 to ${i + 1}:00, ${nf(v)} steps` }))} pick={String(new Date(s.now).getHours())} /></Card>}
     <Card title="Last 7 days"><Bars c="steps" goal={p.stepGoal} data={wk} /></Card>
     <div className="grid2"><Card><span className="dim sm">Distance</span><span className="num" style={{ fontSize: 26 }}>{km.toFixed(1)} km</span></Card><Card><span className="dim sm">7-day average</span><span className="num" style={{ fontSize: 26 }}>{nf(wk.reduce((a, x) => a + x.v, 0) / 7)}</span></Card></div>
-    <Card><h3>Daily goal</h3><Step label="steps" v={p.stepGoal} set={stepGoal => setProfile({ stepGoal })} min={3000} max={20000} by={500} f={nf} /><p className="dim sm">In large studies the health benefit climbs steeply up to about 7,000 to 8,000 steps, then flattens.</p><Btn kind="soft" full small onClick={() => setEdit(true)}><Pencil size={17} />Fix today's count</Btn></Card>
-    <Sheet open={edit} close={() => setEdit(false)} title="Fix today's count" c="steps"><Step label="steps" v={d.steps} set={v => editDay(k, x => ({ ...x, steps: v }))} min={0} max={60000} by={250} f={nf} /><Btn full onClick={() => setEdit(false)}>Done</Btn></Sheet>
+    <Card><h3>Daily goal</h3><Step label="steps" v={p.stepGoal} set={stepGoal => setProfile({ stepGoal })} min={3000} max={20000} by={500} f={nf} /><p className="dim sm">In large studies the health benefit climbs steeply up to about 7,000 to 8,000 steps, then flattens.</p><Btn kind="soft" full small onClick={() => setEdit(true)}><Pencil size={17} />Type my steps</Btn></Card>
+    <Sheet open={edit} close={() => setEdit(false)} title="Type my steps" c="steps"><TypeSteps close={() => setEdit(false)} /></Sheet>
   </Screen>
 }
 
