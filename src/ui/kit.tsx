@@ -20,6 +20,8 @@ export function Btn({ kind = '', full, small, children, onClick, disabled, style
   return <button aria-label={label} className={`btn ${kind} ${full ? 'full' : ''} ${small ? 'small' : ''}`} disabled={disabled} style={style} onClick={() => { tap(); onClick?.() }}>{children}</button>
 }
 export const Icon = ({ children, label, onClick, on, clear }: { children: ReactNode; label: string; onClick?: () => void; on?: boolean; clear?: boolean }) => <button aria-label={label} className={`icon ${on ? 'on' : ''} ${clear ? 'clear' : ''}`} onClick={e => { e.stopPropagation(); tick(); onClick?.() }}>{children}</button>
+/** The AI sign. Solid, because a thin outline of a star cannot be made out at button size. */
+export const Spark = ({ size = 24, color = 'currentColor' }: { size?: number; color?: string }) => <svg width={size} height={size} viewBox="0 0 24 24" fill={color} stroke={color} strokeWidth={1.3} strokeLinejoin="round" aria-hidden="true" style={{ flex: 'none' }}><path d="M10 4.2Q11.8 11.2 18.8 13Q11.8 14.8 10 21.8Q8.2 14.8 1.2 13Q8.2 11.2 10 4.2Z" /><path d="M19 1.4Q19.9 4.1 22.6 5Q19.9 5.9 19 8.6Q18.1 5.9 15.4 5Q18.1 4.1 19 1.4Z" /></svg>
 export const Chip = ({ on, children, onClick }: { on?: boolean; children: ReactNode; onClick?: () => void }) => <button className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => { tick(); onClick?.() }}>{children}</button>
 export const Switch = ({ on, set, label }: { on: boolean; set: (v: boolean) => void; label: string }) => <button role="switch" aria-checked={on} aria-label={label} className={`sw ${on ? 'on' : ''}`} onClick={() => { tick(); set(!on) }} />
 export function Seg<T extends string>({ v, set, opts }: { v: T; set: (v: T) => void; opts: [T, string][] }) {
