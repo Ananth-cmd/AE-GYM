@@ -8,6 +8,8 @@ import { back, useNav } from './nav'
 export const col = (c: string) => ({ '--c': `var(--${c})` }) as CSSProperties
 export const spring = { type: 'spring', stiffness: 380, damping: 32 } as const
 export const nf = (n: number) => Math.round(n).toLocaleString()
+/** For estimates, where the last digit would only pretend to be exact. */
+export const about = (n: number) => nf(Math.round(n / 10) * 10)
 export const kg = (n: number) => String(Math.round(n * 100) / 100)
 
 /** Number that rolls to its new value. Changes up to `snap` show at once, so walking does not keep the screen animating. */

@@ -3,10 +3,11 @@ import { AnimatePresence, motion } from 'motion/react'
 import { App as Cap } from '@capacitor/app'
 import { SystemBars, SystemBarsStyle, SystemBarType } from '@capacitor/core'
 import { Dumbbell, House, MessageCircle, User, Utensils } from 'lucide-react'
-import { flush, pushReminders, syncPhone, useApp, type SessionLog } from './lib/store'
-import { isNative, setQuiet } from './lib/native'
+import { pushReminders } from './lib/push'
+import { flush, syncPhone, useApp, type SessionLog } from './lib/store'
+import { isNative, native, setQuiet } from './lib/native'
 import { resumeRest } from './lib/workout'
-import { goBack, openTab, useNav, type Screen, type Tab } from './ui/nav'
+import { goBack, openLink, openTab, useNav, type Screen, type Tab } from './ui/nav'
 import { col, spring } from './ui/kit'
 import { Onboarding } from './screens/Onboarding'
 import { Today } from './screens/Today'
@@ -17,6 +18,8 @@ import { CardioRun } from './screens/Cardio'
 import { AddFood, Food } from './screens/Food'
 import { Coach } from './screens/Coach'
 import { EditProfile, Science, You } from './screens/You'
+import { Body } from './screens/Body'
+import { DayReportScreen, MonthReportScreen, Reports } from './screens/Reports'
 
 const TABS: [Tab, string, typeof House, string][] = [['today', 'Today', House, 'steps'], ['gym', 'Gym', Dumbbell, 'gym'], ['food', 'Food', Utensils, 'food'], ['coach', 'Coach', MessageCircle, 'sleep'], ['you', 'You', User, 'cardio']]
 function render(s: Screen) {
@@ -30,6 +33,10 @@ function render(s: Screen) {
     case 'addFood': return <AddFood key={String(s.p!.mode)} mode={s.p!.mode as 'photo'} day={s.p!.day as string | undefined} />
     case 'science': return <Science />
     case 'editProfile': return <EditProfile />
+    case 'body': return <Body />
+    case 'day': return <DayReportScreen key={s.p!.id as string} id={s.p!.id as string} />
+    case 'month': return <MonthReportScreen key={s.p!.id as string} id={s.p!.id as string} />
+    case 'reports': return <Reports />
     default: return null
   }
 }
@@ -41,19 +48,22 @@ function paintBars() {
   const style = flood && inset > 0 && flood.getBoundingClientRect().bottom > inset ? SystemBarsStyle.Light : SystemBarsStyle.Dark
   if (style !== bars) { bars = style; SystemBars.setStyle({ style, bar: SystemBarType.StatusBar }).catch(() => { bars = null }) }
 }
+/** Was the app opened by tapping a report? */
+const follow = () => { if (useApp.getState().profile) native.opened().then(x => openLink(x.to)).catch(() => {}) }
+native.addListener('open', follow)
 export function App() {
   const ready = useApp(s => s.ready), has = useApp(s => !!s.profile), quiet = useApp(s => s.settings.quiet), bad = useApp(s => s.saveError), { tab, stack, toast } = useNav()
   useEffect(() => { setQuiet(quiet) }, [quiet])
   useEffect(() => {
     if (!ready) return
-    syncPhone()
+    syncPhone(); follow()
     // Steps arrive by themselves. The clock moves every minute, the rest is read again every five, and nothing runs while hidden.
     let t: ReturnType<typeof setInterval> | undefined, n = 0
     const run = () => { clearInterval(t); if (!document.hidden) t = setInterval(() => { if (++n % 5) useApp.setState({ now: Date.now() }); else syncPhone() }, 60_000) }
     run()
     let r: ReturnType<typeof setTimeout>
     const un = useApp.subscribe((s, o) => { if (s.days !== o.days || s.profile !== o.profile || s.settings !== o.settings || s.sessions !== o.sessions || s.now !== o.now) { clearTimeout(r); r = setTimeout(pushReminders, 600) } })
-    const vis = () => { run(); if (document.hidden) { flush(); pushReminders() } else { syncPhone(); resumeRest() } }
+    const vis = () => { run(); if (document.hidden) { flush(); pushReminders() } else { syncPhone(); resumeRest(); follow() } }
     document.addEventListener('visibilitychange', vis)
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') goBack() }
     addEventListener('keydown', key)

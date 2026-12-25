@@ -6,6 +6,8 @@ export interface Perms { activity: boolean; usage: boolean; notifications: boole
 export interface ReminderConfig {
   name: string; day: string; targetMl: number; cupMl: number; loggedMl: number; lastSipAt: number
   bed: string; wake: string; water: boolean; morning: boolean
+  /** The 23:59 report, written ahead of time. The phone fills in %steps% and %water%. */
+  report: boolean; steps: number; stepsFixed: number; reportTitle: string; reportText: string; monthDay: string; monthTitle: string; monthText: string
 }
 interface AePlugin {
   perms(): Promise<Perms>
@@ -16,6 +18,10 @@ interface AePlugin {
   steps(o: { start: number; known: number }): Promise<{ days: { day: string; steps: number }[]; hours: number[]; source: 'chip' | 'log' | 'none' }>
   /** Every step while the app is open. */
   addListener(name: 'steps', f: (x: { day: string; steps: number }) => void): Promise<unknown>
+  /** A report notification was tapped. */
+  addListener(name: 'open', f: () => void): Promise<unknown>
+  /** What the tapped notification points to, once. Like "day:2026-01-31" or "month:2026-01". */
+  opened(): Promise<{ to: string }>
   screenEvents(o: { start: number; end: number }): Promise<{ events: ScreenEvent[] }>
   setReminders(o: ReminderConfig): Promise<void>
   drainSips(): Promise<{ sips: { t: number; ml: number }[] }>
@@ -39,7 +45,7 @@ const web: AePlugin = {
   askActivity: async () => web.perms(), askNotifications: async () => web.perms(),
   openUsage: async () => {}, openBattery: async () => {},
   steps: async () => ({ days: [], hours: [], source: 'none' }), addListener: async () => {}, screenEvents: async () => ({ events: [] }),
-  setReminders: async () => {}, drainSips: async () => ({ sips: [] }), startRest: async () => {}, stopRest: async () => {}, keepAwake: async () => {},
+  setReminders: async () => {}, opened: async () => ({ to: '' }), drainSips: async () => ({ sips: [] }), startRest: async () => {}, stopRest: async () => {}, keepAwake: async () => {},
   save: async ({ key, json }) => { try { localStorage.setItem(NS + key, json) } catch { /* storage full or blocked in the browser preview */ } },
   load: async () => ({ docs: Object.fromEntries(Object.keys(localStorage).filter(k => k.startsWith(NS)).map(k => [k.slice(NS.length), localStorage.getItem(k)!])) }),
   wipe: async () => { Object.keys(localStorage).filter(k => k.startsWith(NS)).forEach(k => localStorage.removeItem(k)) },

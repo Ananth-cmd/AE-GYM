@@ -13,7 +13,7 @@ import androidx.core.app.NotificationCompat;
 
 /** All notifications the app can show. */
 final class Notes {
-    static final int WATER = 11, MORNING = 12, REST = 13, TIMER = 14;
+    static final int WATER = 11, MORNING = 12, REST = 13, TIMER = 14, REPORT = 15, MONTH = 16;
 
     private Notes() {}
 
@@ -24,6 +24,11 @@ final class Notes {
         rest.enableVibration(true);
         rest.setVibrationPattern(new long[] { 0, 250, 120, 250 });
         m.createNotificationChannel(rest);
+        // Late at night, so it only appears and never makes a sound.
+        NotificationChannel report = new NotificationChannel("report", "Daily and monthly report", NotificationManager.IMPORTANCE_DEFAULT);
+        report.setSound(null, null);
+        report.enableVibration(false);
+        m.createNotificationChannel(report);
         m.createNotificationChannel(new NotificationChannel("timer", "Rest countdown", NotificationManager.IMPORTANCE_LOW));
         return m;
     }
@@ -46,6 +51,14 @@ final class Notes {
         Intent i = new Intent(c, SipReceiver.class).putExtra("ml", cup).putExtra("id", id);
         PendingIntent p = PendingIntent.getBroadcast(c, id, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         manager(c).notify(id, base(c, "water", title, text).addAction(0, "Drank " + cup + " ml", p).build());
+    }
+
+    /** to: which report the tap opens, like "day:2026-01-31". */
+    static void report(Context c, int id, String title, String text, String to) {
+        if (!allowed(c)) return;
+        Intent i = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("open", to);
+        PendingIntent p = PendingIntent.getActivity(c, id, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        manager(c).notify(id, base(c, "report", title, text).setContentIntent(p).build());
     }
 
     static void timer(Context c, long until, String title, String next) {

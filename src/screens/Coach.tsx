@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowUp, Check, ChevronDown, Trash2 } from 'lucide-react'
+import { ArrowUp, Check, ChevronDown, ChevronRight, ClipboardList, Trash2 } from 'lucide-react'
 import { patchPlan, rebuildPlan, setProfile, uid, useApp, type Chat } from '../lib/store'
 import { AiError, askCoach } from '../lib/ai'
 import { answers, insights, report } from '../lib/insights'
-import { Btn, Card, Chip, Icon, col } from '../ui/kit'
+import { Btn, Card, Chip, Icon, Opt, col } from '../ui/kit'
 import { swapIn } from './Gym'
 import { NeedKey } from './Food'
 import { cheer, tick } from '../lib/native'
-import { toast } from '../ui/nav'
+import { go, toast } from '../ui/nav'
 
 const ASK = ['What should I eat before training?', 'Why is my bench stuck?', 'Fix my weakest muscle', 'My shoulder feels off on presses', 'How was my week?']
 export function Coach() {
@@ -29,7 +29,7 @@ export function Coach() {
   }
   return <><div className="page" style={{ ...col('sleep'), paddingBottom: 'calc(var(--bottom) + var(--nav) + 100px)' }}><div className="row between"><h1>Coach</h1>{s.chat.length > 0 && <Icon clear label="Clear chat" onClick={() => useApp.setState({ chat: [] })}><Trash2 size={20} /></Icon>}</div>
     <div className="hs">{insights(s).map((i, n) => <motion.section key={i.title} initial={{ x: 60, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: n * .07 }} className="tile" style={{ ...col(i.c), width: 272 }}><h2>{i.title}</h2><p className="sub" style={{ marginTop: 8 }}>{i.text}</p></motion.section>)}</div>
-    {!s.chat.length && <Report />}
+    {!s.chat.length && <><Report /><Opt title="Daily and monthly reports" sub="What you did, and what to expect" icon={<ClipboardList />} right={<ChevronRight />} onClick={() => go('reports')} /></>}
     {!s.hasKey ? <><Answers /><NeedKey food={false} /></> : <>{!s.chat.length && <div className="col"><p className="dim">Ask anything. The coach sees your plan, lifts, food, sleep and weight, and can change your plan if you agree.</p><div className="row wrap" style={{ gap: 8 }}>{ASK.map(a => <Chip key={a} onClick={() => send(a)}>{a}</Chip>)}</div></div>}
       {s.chat.map(c => <motion.div key={c.id} className="col" style={{ gap: 8 }} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}><div className={`bubble ${c.me ? 'me' : 'ai'}`}>{c.text}</div>{c.action && <div className="card col" style={{ maxWidth: '86%', padding: 14, outline: '2px solid var(--sleep)' }}><b>{c.action.label}</b>{c.action.done ? <span className="row dim"><Check size={18} />Done</span> : <Btn small onClick={() => apply(c)}>Change my plan</Btn>}</div>}</motion.div>)}
       {busy && <div className="bubble ai"><span className="dots"><i /><i /><i /></span></div>}{err && <p style={{ color: 'var(--steps)' }}>{err}</p>}</>}<div ref={end} /></div>

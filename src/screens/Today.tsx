@@ -11,6 +11,7 @@ import { elapsed } from '../lib/workout'
 import type { Muscle } from '../train/exercises'
 import { estMinutes, prescribe, weeklyVolume } from '../train/planner'
 import { cardioPlan } from './Cardio'
+import { NewsRow } from './Reports'
 import { MODES } from '../train/cardio'
 
 const Q: { k: Quest; name: string; c: string; icon: ReactNode; open: () => void }[] = [
@@ -33,6 +34,7 @@ export function Today() {
   return <div className="page">
     <header className="row between top"><div><h1>{hr < 5 ? 'Late one' : hr < 12 ? 'Morning' : hr < 18 ? 'Afternoon' : 'Evening'}, {p.name}</h1><span className="dim b sm">{new Date(s.now).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</span></div><button className="chip" style={{ ...col('gym'), paddingInline: 13 }} aria-label={`${n} day streak`} onClick={() => setOpen(true)}><Flame size={20} color="var(--gym)" fill={n ? 'var(--gym)' : 'none'} /><span className="num" style={{ fontSize: 18 }}>{n}</span></button></header>
     <div className="row between" style={{ gap: 4 }}>{Q.map(x => <button key={x.k} onClick={x.open} className="col center" style={{ gap: 5, flex: 1 }} aria-label={`${x.name}, ${Math.round(q[x.k] * 100)} percent`}><Ring v={q[x.k]} c={`var(--${x.c})`} size={56} w={6}><motion.span key={String(q[x.k] >= 1)} initial={{ scale: .4 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 12 }} style={{ display: 'grid', placeItems: 'center', width: 38, height: 38, borderRadius: 19, background: q[x.k] >= 1 ? `var(--${x.c})` : 'transparent', color: q[x.k] >= 1 ? 'var(--dark)' : `var(--${x.c})` }}>{q[x.k] >= 1 ? <Check size={21} strokeWidth={3.4} /> : x.icon}</motion.span></Ring><span className="xs b dim">{x.name}</span></button>)}</div>
+    <NewsRow />
     <GymTile />
     <div className="grid2">
       <button className="tile" style={col('steps')} onClick={() => go('steps')}><span className="lbl"><Footprints size={18} />Steps</span><div style={{ margin: '12px -4px 10px' }}><Track v={d.steps / p.stepGoal}><span className="num" style={{ fontSize: 23 }}><Roll v={d.steps} snap={30} /></span></Track></div><span className="sub row" style={{ gap: 5 }}><Flame size={16} />{nf(b.total)} kcal burnt</span></button>

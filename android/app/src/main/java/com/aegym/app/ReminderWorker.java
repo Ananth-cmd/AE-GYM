@@ -42,6 +42,8 @@ public class ReminderWorker extends Worker {
         Context c = getApplicationContext();
         if (!Store.prefs(c).contains("targetMl")) return Result.success();
         Store.clearPhotos(c);
+        // In case the phone dropped the alarm.
+        ReportReceiver.arm(c);
         CountDownLatch read = new CountDownLatch(1);
         StepSensor.read(c, chip -> read.countDown());
         try { read.await(4, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }

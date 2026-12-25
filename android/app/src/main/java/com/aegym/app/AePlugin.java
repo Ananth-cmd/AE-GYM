@@ -60,14 +60,33 @@ import javax.crypto.spec.GCMParameterSpec;
 public class AePlugin extends Plugin {
     static volatile boolean visible = false;
     private boolean subscribed = false, live = false;
+    /** The report a tapped notification asked for. */
+    private String to = "";
 
     @Override
     public void load() {
         visible = true;
         Store.clearPhotos(getContext());
         ReminderWorker.schedule(getContext());
+        ReportReceiver.arm(getContext());
         Notes.manager(getContext());
+        tapped(getActivity().getIntent());
     }
+
+    private boolean tapped(Intent i) {
+        String x = i == null ? null : i.getStringExtra("open");
+        // Coming back through the recent apps list repeats the old tap.
+        if (x == null || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return false;
+        i.removeExtra("open");
+        to = x;
+        return true;
+    }
+
+    @Override
+    protected void handleOnNewIntent(Intent i) { if (tapped(i)) notifyListeners("open", new JSObject()); }
+
+    @PluginMethod
+    public void opened(PluginCall call) { call.resolve(new JSObject().put("to", to)); to = ""; }
 
     @Override
     protected void handleOnResume() {
@@ -203,10 +222,13 @@ public class AePlugin extends Plugin {
     @PluginMethod
     public void setReminders(PluginCall call) {
         SharedPreferences.Editor e = Store.prefs(getContext()).edit();
-        for (String k : new String[] { "name", "day", "bed", "wake" }) e.putString(k, call.getString(k, ""));
-        for (String k : new String[] { "targetMl", "cupMl", "loggedMl" }) e.putInt(k, (int) Math.round(call.getDouble(k, 0.0)));
+        for (String k : new String[] { "name", "day", "bed", "wake", "reportTitle", "reportText", "monthDay", "monthTitle", "monthText" }) e.putString(k, call.getString(k, ""));
+        for (String k : new String[] { "targetMl", "cupMl", "loggedMl", "steps", "stepsFixed" }) e.putInt(k, (int) Math.round(call.getDouble(k, 0.0)));
         e.putLong("lastSipAt", call.getLong("lastSipAt", 0L));
+        // "day" also moves on when a drink is tapped on a reminder. This one says when the report was written.
+        e.putString("reportDay", call.getString("day", "")).putBoolean("report", call.getBoolean("report", false));
         e.putBoolean("water", call.getBoolean("water", true)).putBoolean("morning", call.getBoolean("morning", true)).apply();
+        ReportReceiver.arm(getContext());
         if (call.getInt("loggedMl", 0) > 0) Notes.manager(getContext()).cancel(Notes.MORNING);
         ReminderWorker.schedule(getContext());
         call.resolve();
@@ -305,6 +327,8 @@ public class AePlugin extends Plugin {
         Store.prefs(getContext()).edit().clear().apply();
         StepSensor.forget();
         ReminderWorker.stop(getContext());
+        ReportReceiver.arm(getContext());
+        for (int id : new int[] { Notes.REPORT, Notes.MONTH }) Notes.manager(getContext()).cancel(id);
         call.resolve();
     }
 

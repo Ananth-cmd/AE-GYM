@@ -40,7 +40,9 @@ final class StepSensor {
 
     static synchronized void forget() { tally = null; }
 
-    static synchronized int shown(Context c) { return tally(c).shown(Store.day(System.currentTimeMillis())); }
+    static synchronized int shown(Context c) { return shown(c, Store.day(System.currentTimeMillis())); }
+
+    static synchronized int shown(Context c, String day) { return tally(c).shown(day); }
 
     private static Sensor sensor(Context c, int type) {
         SensorManager m = (SensorManager) c.getSystemService(Context.SENSOR_SERVICE);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bmr, burnedSoFar, measuredTdee, targets, tdee, waterTarget, type BodyInput } from '../src/lib/science'
+import { bmr, burnedSoFar, fit, flex, PROTEIN, targets, tdee, waterTarget, type BodyInput } from '../src/lib/science'
 import { detectNight, type ScreenEvent } from '../src/lib/sleep'
 import { dueBy, waterPlan } from '../src/lib/water'
 import { addDays, at, dayKey } from '../src/lib/dates'
@@ -33,10 +33,22 @@ describe('nutrition', () => {
     const a = burnedSoFar(body, { steps: 0, gymMin: 0, cardioKcal: 0, dayFraction: .5 }), b = burnedSoFar(body, { steps: 8000, gymMin: 60, cardioKcal: 200, dayFraction: 1 })
     expect(b.total).toBeGreaterThan(a.total); expect(b.active).toBeGreaterThan(600)
   })
-  it('learns the real burn from logs, within limits', () => {
-    const days = Array.from({ length: 21 }, (_, i) => ({ key: String(i), kcal: 2300, weight: 80 - i * 0.05 }))
-    const m = measuredTdee(days, 2700)!; expect(m.tdee).toBeCloseTo((2300 + 385 + 2700) / 2, -1)
-    expect(measuredTdee(days.slice(0, 5), 2700)).toBeNull()
+  it('changes calories and keeps protein and fat', () => {
+    for (const goal of ['lose', 'gain', 'recomp'] as const) {
+      const a = targets({ ...body, goal }, 2300), b = targets({ ...body, goal }, 2650)
+      expect(b.kcal - a.kcal).toBeGreaterThan(280); expect(b.protein).toBe(a.protein); expect(b.fat).toBe(a.fat); expect(b.carbs).toBeGreaterThan(a.carbs + 70)
+      expect(a.protein).toBe(Math.round(75 * PROTEIN[goal]))
+    }
+  })
+  it('keeps carbs and fat sensible at the extremes', () => {
+    const low = targets({ ...body, goal: 'lose' }, 1900), high = targets(body, 5000)
+    expect(low.fat).toBeGreaterThanOrEqual(Math.round(75 * .6)); expect(low.carbs).toBeGreaterThan(75); expect(high.carbs).toBeLessThanOrEqual(75 * 6 + 1); expect(high.fat).toBeGreaterThan(100)
+  })
+  it('is strict with macros and easy on calories', () => {
+    expect(fit('protein', 142, 150)).toBe('under'); expect(fit('protein', 180, 150)).toBe('hit'); expect(fit('protein', 190, 150)).toBe('over'); expect(fit('carbs', 330, 300)).toBe('hit'); expect(fit('carbs', 340, 300)).toBe('over'); expect(fit('fat', 50, 68)).toBe('under'); expect(fit('fat', 0, 68)).toBe('none')
+    expect(flex(2600)).toBe(250)
+    // All three macros inside their limits can never leave the calorie range by much.
+    const t = targets(body); expect(t.protein * .95 * 4 + t.carbs * .9 * 4 + t.fat * .9 * 9).toBeGreaterThan(t.kcal - flex(t.kcal) - 40)
   })
 })
 

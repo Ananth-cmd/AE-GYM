@@ -41,7 +41,9 @@ The key is stored encrypted on the phone. Google may use what you send on the fr
 | Steps | Counted live by the phone's own step chip. Google Play services fills in anything missed while the app was closed. Tap the number to type your own |
 | Sleep | The longest stretch with the screen off at night. A short check in the middle of the night does not split it |
 | Water | Daily target from your body and training, spread from waking to 90 minutes before bed. Only what you tap is counted, in the app or on a reminder |
-| Calories | Mifflin-St Jeor plus activity at first, then corrected from your own weight trend and food log |
+| Calories | Mifflin-St Jeor plus activity is only the first guess. The app then learns what your body really burns from your food log, weigh-ins and activity. It needs two weeks for a first answer, checks weekly until it is sure, then on the 1st of every month. Between checks your goals stay put |
+| Protein, carbs, fat | Kept strictly. Protein and fat follow your body weight, carbs fill the rest. Calories may drift by about 10% |
+| Reports | At 23:59 a silent notification with what you did, what to expect and what comes next. On the last night of the month a longer one with what changed. Both work offline, without AI |
 | Training | 2 to 6 days a week in six-week blocks: an easier first week, building weeks, then a deload |
 | Progression | Add reps to the top of the range, then add weight. Later sets adjust to how the last one went |
 | Form in 3D | All 77 exercises shown by a moving 3D figure, with the working muscles lit up, three tips on the body and a safety note. Works offline. YouTube is one tap away as a backup |
@@ -50,10 +52,19 @@ The sources behind the numbers are in the app under You, "The science", and in `
 
 Reminders can arrive a few minutes late, because Android decides when to wake the app. The rest timer is exact.
 
+## How it learns your body
+
+Two people of the same size can burn hundreds of kcal more or less. The app compares what you ate with what your weight did, sets that against the textbook for the same steps and training, and moves towards what it saw. The more food days and weigh-ins there are, the further it moves. Half-logged days are left out, and you can leave out a day by hand.
+
+If you already know that you eat, say, 2,200 kcal and slowly gain, tell the app under You, "How my body works". Your goals change right away.
+
+`npm test` lets made-up people live with the app for months: some burn far less than the textbook, some far more, some log badly. On average their goals end up within 100 kcal of what they really burn. That is a test on simulated people, not a study.
+
 ## Battery
 
 - The background job works out when a drink could next be due and sleeps until then. That is about 20 short checks a day, and none for most of the night
 - An untouched page is not redrawn, apart from the clock and running timers, and pages behind other pages are not drawn at all
+- The report is one exact alarm a day. It takes a few seconds and then sets the next one
 - The step chip is only read live while the app is open
 - The 3D figure is loaded when you open it, plays three reps at 30 frames a second, then stops. Paused, scrolled away or in the background, it draws nothing
 - In a workout the screen dims after 25 seconds and may switch off after 5 minutes without a touch. The switch for it is in Reminders and sound
@@ -76,6 +87,8 @@ The first build makes a private signing key in `.aegym` in your home folder, out
 ## Where things are
 
 - `src/lib/science.ts` energy, macros and water
+- `src/lib/body.ts` learning what your body burns
+- `src/lib/reports.ts` daily and monthly reports
 - `src/lib/sleep.ts` sleep from screen events (same rule in Java in `Store.java`)
 - `src/train/` exercises, plan builder, progression, cardio
 - `src/form/` the 3D figure: `rig.ts` joints, `upper.ts`, `pull.ts` and `lower.ts` one function per exercise, `cues.ts` tips and safety notes, `Viewer.tsx` the screen part. `scripts/build-body.mjs` makes the body mesh `body.bin`

@@ -72,7 +72,7 @@ function Reveal({ p }: { p: Profile }) {
     <section className="tile row between" style={col('gym')}><div><span className="lbl"><Dumbbell size={18} />{p.days} days a week</span><h1 style={{ margin: '10px 0 6px', fontSize: 27 }}>{plan.split}</h1><span className="sub">{Object.values(v).reduce((a, b) => a + b, 0) > 0 && `${plan.sessions.reduce((a, s) => a + s.slots.reduce((x, y) => x + y.sets, 0), 0)} hard sets, balanced across your body`}</span></div><BodyMap side="front" h={170} skin="rgb(20 22 27 / .16)" idle="rgb(20 22 27 / .2)" fill={m => v[m] ? `rgb(20 22 27 / ${.3 + .7 * v[m] / top})` : undefined} /></section>
     <div className="grid2"><section className="tile" style={col('water')}><span className="lbl">Water</span><div className="num" style={{ fontSize: 32, marginTop: 10 }}>{(t.waterMl / 1000).toFixed(1)} L</div><span className="sub">More on gym days</span></section><section className="tile" style={col('steps')}><span className="lbl">Steps</span><div className="num" style={{ fontSize: 32, marginTop: 10 }}>{nf(p.stepGoal)}</div><span className="sub">Every day</span></section></div>
     {t.notes.map(n => <p key={n} className="card sm">{n}</p>)}
-    <p className="dim sm">You burn roughly {nf(t.tdee)} kcal a day. After about two weeks of logging food and weight, the app corrects this using your real results. It is general guidance, not medical advice.</p>
+    <p className="dim sm">You burn roughly {nf(Math.round(t.tdee / 10) * 10)} kcal a day. That is the average for your size, and bodies differ. After about two weeks of logging food and weight, the app starts correcting it from your real results. It is general guidance, not medical advice.</p>
     <Btn full onClick={() => setPage(1)}>Looks good<ArrowRight size={20} /></Btn>
   </div>
 }

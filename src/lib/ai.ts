@@ -1,6 +1,6 @@
 import { native } from './native'
 import type { FoodItem } from './foods'
-import { ageOf, bodyOf, cardioOn, day, drunk, eaten, goals, nextSession, pastFor, planInput, sleepOf, useApp, waterGoal, week, weightNow, type Profile, type State } from './store'
+import { ageOf, bodyOf, cardioOn, day, drunk, eaten, goals, learned, nextSession, pastFor, planInput, sleepOf, useApp, waterGoal, week, weightNow, type Profile, type State } from './store'
 import { addDays, dayKey } from './dates'
 import { ex, EXERCISES, known, MUSCLE_NAME, SETUPS, usable } from '../train/exercises'
 import { REST, tune, volumeBand, weeklyVolume, type Plan, type Session } from '../train/planner'
@@ -92,7 +92,8 @@ function facts(s: State) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(k, -i)).filter(d => s.days[d]).map(d => { const x = s.days[d], y = eaten(x); return `${d}: ${x.steps} steps, sleep ${sleepOf(x).toFixed(1)}h, ${Math.round(y.kcal)} kcal, ${Math.round(y.protein)}g protein, ${drunk(x)}ml water, cardio ${cardioOn(s, d).reduce((a, c) => a + c.minutes, 0)}min` }).join('\n')
   const v = s.plan ? weeklyVolume(s.plan.sessions) : null
   return `PERSON: ${p.sex}, ${ageOf(p)}y, ${p.heightCm}cm, ${b.weightKg.toFixed(1)}kg. Goal: ${goalText[p.goal]}. Level: ${p.experience}. ${p.days} days/week, ${p.minutes} min. Setup: ${SETUPS[p.setup].name}. Sore joints to avoid: ${p.avoid.join(', ') || 'none'}. Priority muscles: ${p.priority.join(', ') || 'none'}.
-DAILY TARGETS: ${g.kcal} kcal, ${g.protein}g protein, ${g.carbs}g carbs, ${g.fat}g fat, ${waterGoal(s)}ml water, ${p.stepGoal} steps.
+DAILY TARGETS: ${g.kcal} kcal, ${g.protein}g protein, ${g.carbs}g carbs, ${g.fat}g fat, ${waterGoal(s)}ml water, ${p.stepGoal} steps. Calories may flex by about 10%, protein, carbs and fat are kept strictly.
+BURN: about ${g.tdee} kcal a day, ${learned(s) ? `learned from this person's own food and weight logs, ${Math.round(Math.abs(s.checks.at(-1)!.offset))} kcal ${s.checks.at(-1)!.offset < 0 ? 'below' : 'above'} the textbook` : 'textbook estimate, not confirmed by logs yet'}.
 TODAY SO FAR: ${Math.round(e.kcal)} kcal, ${Math.round(e.protein)}g protein, ${drunk(t)}ml, ${t.steps} steps, slept ${sleepOf(t).toFixed(1)}h.
 BLOCK: week ${w.n} of 6 (${w.label}, ${w.rir} reps in reserve). Next session: ${s.plan ? nextSession(s).name : 'none'}.
 PLAN: ${s.plan?.sessions.map(x => `${x.id} ${x.name}: ${x.slots.map(y => `${y.exId} ${y.sets}x${y.lo}-${y.hi}`).join(', ')}`).join(' | ') ?? 'none'}

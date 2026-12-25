@@ -1,12 +1,17 @@
 import { create } from 'zustand'
 import { tick } from '../lib/native'
 export type Tab = 'today' | 'gym' | 'food' | 'coach' | 'you'
-export type ScreenName = 'steps' | 'sleep' | 'water' | 'workout' | 'summary' | 'cardioRun' | 'science' | 'plan' | 'editProfile' | 'addFood'
+export type ScreenName = 'steps' | 'sleep' | 'water' | 'workout' | 'summary' | 'cardioRun' | 'science' | 'plan' | 'editProfile' | 'addFood' | 'body' | 'day' | 'month' | 'reports'
 export interface Screen { name: ScreenName; id: number; p?: Record<string, unknown> }
 interface Nav { tab: Tab; stack: Screen[]; toast: { text: string; id: number } | null; gymTab: 'train' | 'cardio' | 'progress'; closers: (() => void)[]; preview: string | null }
 export const useNav = create<Nav>(() => ({ tab: 'today', stack: [], toast: null, gymTab: 'train', closers: [], preview: null }))
 /** Jump from Home straight to today's session sheet. */
 export const previewSession = (id: string) => { useNav.setState({ preview: id }); openTab('gym', 'train') }
+/** From a tapped notification. Anything that does not look like a report is ignored. */
+export function openLink(to: string) {
+  const m = /^(day|month):(\d{4}-\d{2}(?:-\d{2})?)$/.exec(to)
+  if (m && m[2].length === (m[1] === 'day' ? 10 : 7)) useNav.setState({ tab: 'today', stack: [{ name: m[1] as ScreenName, p: { id: m[2] }, id: ++n }] })
+}
 let n = 0
 export const go = (name: ScreenName, p?: Record<string, unknown>) => { tick(); useNav.setState(s => ({ stack: [...s.stack.filter(x => x.name !== name), { name, p, id: ++n }] })) }
 export const back = () => useNav.setState(s => ({ stack: s.stack.slice(0, -1) }))

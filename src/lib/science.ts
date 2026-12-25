@@ -43,17 +43,19 @@ export const gymKcal = (kg: number, min: number) => metKcal(GYM_MET, kg, min)
 const NEAT: Record<Job, number> = { desk: 0.12, feet: 0.25, physical: 0.42 }
 const TEF = 0.9
 
-/** Expected daily burn, built from the same parts the "burned today" card uses. */
-export function tdee(b: BodyInput) {
-  const base = bmr(b)
-  const gym = gymKcal(b.weightKg, b.daysPerWeek * b.sessionMin * 0.9) / 7
-  const cardio = metKcal(6, b.weightKg, b.cardioMinPerWeek ?? 0) / 7
-  return (base * (1 + NEAT[b.job]) + stepsKcal(b.stepGoal, b.weightKg, b.heightCm) + gym + cardio) / TEF
-}
+/** What a day or an average day really held. cardioKcal leaves out what the step counter has already seen. */
+export interface Activity { steps: number; gymMin: number; cardioKcal: number }
+/** Textbook burn of a day with this much activity in it. */
+export const burnAt = (b: BodyInput, a: Activity) => (bmr(b) * (1 + NEAT[b.job]) + stepsKcal(a.steps, b.weightKg, b.heightCm) + gymKcal(b.weightKg, a.gymMin) + a.cardioKcal) / TEF
+/** Textbook burn if everything goes to plan. Built from the same parts the "burned today" card uses. */
+export const tdee = (b: BodyInput) => burnAt(b, usual(b))
+/** An average day when the week goes to plan. */
+export const usual = (b: BodyInput): Activity => ({ steps: b.stepGoal, gymMin: b.daysPerWeek * b.sessionMin * 0.9 / 7, cardioKcal: metKcal(6, b.weightKg, b.cardioMinPerWeek ?? 0) / 7 })
 
 /** What has been burned so far today, split by source. */
-export function burnedSoFar(b: BodyInput, o: { steps: number; gymMin: number; cardioKcal: number; dayFraction: number }) {
-  const rest = bmr(b) * (1 + NEAT[b.job]) * clamp(o.dayFraction, 0, 1) / TEF
+export function burnedSoFar(b: BodyInput, o: { steps: number; gymMin: number; cardioKcal: number; dayFraction: number; offset?: number }) {
+  // What this body was seen to burn above or below the textbook belongs to the resting part.
+  const rest = Math.max(bmr(b) * 0.8, bmr(b) * (1 + NEAT[b.job]) / TEF + (o.offset ?? 0)) * clamp(o.dayFraction, 0, 1)
   const steps = stepsKcal(o.steps, b.weightKg, b.heightCm) / TEF
   const gym = gymKcal(b.weightKg, o.gymMin) / TEF
   const cardio = o.cardioKcal / TEF
@@ -63,10 +65,15 @@ export function burnedSoFar(b: BodyInput, o: { steps: number; gymMin: number; ca
 const LOSE: Record<Pace, number> = { gentle: 0.0035, steady: 0.005, fast: 0.0075 }
 const GAIN: Record<Pace, number> = { gentle: 0.0015, steady: 0.0025, fast: 0.004 }
 
-export function targets(b: BodyInput, measuredTdee?: number): Targets {
+/** Grams per kg. Protein and fat are fixed by the body. Carbs take what is left, and stay inside these limits. */
+export const FAT = 0.9, FAT_MIN = 0.6, CARB_MIN = 2, CARB_MAX = 6
+export const PROTEIN: Record<Goal, number> = { lose: 2.2, recomp: 2, gain: 1.8 }
+
+/** learned is the burn this body has shown, see body.ts. */
+export function targets(b: BodyInput, learned?: number): Targets {
   const notes: string[] = []
   const base = bmr(b)
-  const burn = measuredTdee ?? tdee(b)
+  const burn = learned ?? tdee(b)
   const index = bmi(b.weightKg, b.heightCm)
   let kcal = burn, weeklyKg = 0
   if (b.goal === 'lose') {
@@ -94,10 +101,12 @@ export function targets(b: BodyInput, measuredTdee?: number): Targets {
   // Protein scales with lean size, so extra body fat above BMI 27 only counts a quarter.
   const cap = 27 * (b.heightCm / 100) ** 2
   const refKg = b.weightKg > cap ? cap + (b.weightKg - cap) * 0.25 : b.weightKg
-  const perKg = b.goal === 'lose' ? 2.2 : b.goal === 'recomp' ? 2 : 1.8
-  const protein = Math.round(Math.min(refKg * perKg, kcal * 0.4 / 4))
-  const fat = Math.round(Math.max(kcal * 0.27 / 9, refKg * 0.6))
-  const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4))
+  const protein = Math.round(refKg * PROTEIN[b.goal])
+  let fat = refKg * FAT, carbs = (kcal - protein * 4 - fat * 9) / 4
+  if (carbs < refKg * CARB_MIN) { fat = Math.max(refKg * FAT_MIN, fat - (refKg * CARB_MIN - carbs) * 4 / 9) }
+  if (carbs > refKg * CARB_MAX) fat += (carbs - refKg * CARB_MAX) * 4 / 9
+  fat = Math.round(fat)
+  carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4))
   return { bmr: Math.round(base), tdee: Math.round(burn), kcal, protein, fat, carbs, fiber: Math.round(kcal / 1000 * 14), waterMl: waterTarget(b), weeklyKg, notes }
 }
 
@@ -111,19 +120,12 @@ export function waterTarget(b: Pick<BodyInput, 'sex' | 'weightKg' | 'hot'>, trai
   return round(Math.min(base + trainingMin / 60 * 500, 4500), 50)
 }
 
-export interface EnergyDay { key: string; kcal: number; weight?: number }
-/** Real burn from logged food and weight change. Needs about two weeks of data. */
-export function measuredTdee(days: EnergyDay[], formula: number): { tdee: number; days: number } | null {
-  const logged = days.filter(d => d.kcal > 800)
-  const w = days.map((d, i) => ({ i, w: d.weight })).filter((x): x is { i: number; w: number } => !!x.w)
-  if (logged.length < 10 || w.length < 4 || w[w.length - 1].i - w[0].i < 9) return null
-  const n = w.length, mx = w.reduce((s, p) => s + p.i, 0) / n, my = w.reduce((s, p) => s + p.w, 0) / n
-  const slope = w.reduce((s, p) => s + (p.i - mx) * (p.w - my), 0) / w.reduce((s, p) => s + (p.i - mx) ** 2, 0)
-  const intake = logged.reduce((s, d) => s + d.kcal, 0) / logged.length
-  const raw = intake - slope * KCAL_PER_KG
-  // Half formula, half measurement, so one odd week cannot swing the target.
-  return { tdee: Math.round(clamp((raw + formula) / 2, formula * 0.8, formula * 1.2)), days: logged.length }
-}
+export type Fit = 'none' | 'under' | 'hit' | 'over'
+/** Macros are strict: within a tenth of the target, protein a little wider upwards because extra does no harm. Calories may flex. */
+export const RANGE = { protein: [0.95, 1.25], carbs: [0.9, 1.1], fat: [0.9, 1.1] } as const
+export const fit = (what: keyof typeof RANGE, v: number, goal: number): Fit => !v ? 'none' : v < goal * RANGE[what][0] ? 'under' : v > goal * RANGE[what][1] ? 'over' : 'hit'
+/** How far calories may drift without any harm. */
+export const flex = (kcal: number) => round(kcal * 0.1, 50)
 
 /** Exponential trend so daily water weight does not look like fat. */
 export function weightTrend(ws: { key: string; kg: number }[]) {
