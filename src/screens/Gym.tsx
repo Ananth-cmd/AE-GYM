@@ -1,15 +1,16 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { BatteryLow, BatteryMedium, BatteryFull, ChevronRight, Dumbbell, Play, Plus, RefreshCw, Rotate3d, Search, Trash2, Trophy, Video } from 'lucide-react'
+import { BatteryLow, BatteryMedium, BatteryFull, ChevronRight, Dumbbell, Pencil, Play, Plus, RefreshCw, Rotate3d, Search, Trash2, Trophy, Video } from 'lucide-react'
 import { advice, newBlock, nextSession, pastFor, patchPlan, planInput, rebuildPlan, sleepOf, day, useApp, week, type SessionLog } from '../lib/store'
 import { dayKey, lastDays, nice } from '../lib/dates'
 import { Btn, Card, Chip, Icon, Line, Opt, Seg, Sheet, col, kg, nf, Spark } from '../ui/kit'
 import { BodyMap } from '../ui/BodyMap'
 import { go, toast, useNav } from '../ui/nav'
 import { Cardio } from './Cardio'
+import { ChangeSheet, type Change } from './EditDay'
 import { muscleShade } from './Today'
 import { ex, EXERCISES, formVideo, MUSCLE_NAME, MUSCLES, swapsFor, usable, type Muscle } from '../train/exercises'
-import { addSets, estMinutes, prescribe, volumeBand, weeklyVolume, REST, type Plan, type Readiness, type Session } from '../train/planner'
+import { addSets, estMinutes, prescribe, volumeBand, weeklyVolume, type Plan, type Readiness, type Session } from '../train/planner'
 import { e1rm, workSets } from '../train/progression'
 import { begin, targetFor, volumeOf } from '../lib/workout'
 import { AiError, bestMax, tailorPlan } from '../lib/ai'
@@ -33,7 +34,7 @@ function Train() {
     <Muscles />
     <div className="row between" style={{ marginTop: 6 }}><h2>{plan.split}</h2><button className="chip" onClick={() => setAi(true)}><Spark size={22} color="var(--gym)" />Tailor with AI</button></div>
     {plan.summary && <p className="dim sm">{plan.summary}</p>}
-    <div className="col">{plan.sessions.map(x => <Opt key={x.id} on={x.id === next.id} title={x.name} sub={`${x.focus}, ${x.slots.reduce((a, y) => a + y.sets, 0)} sets`} onClick={() => setOpen(x.id)} icon={<Dumbbell size={21} />} right={<ChevronRight />} />)}<Btn kind="soft" full onClick={() => s.active ? go('workout') : setFree(true)}><Plus size={19} />Empty workout</Btn><Btn kind="soft" full onClick={() => setAll(true)}><Rotate3d size={20} />Every exercise in 3D</Btn></div>
+    <div className="col">{plan.sessions.map(x => <Opt key={x.id} on={x.id === next.id} title={x.name} sub={`${x.focus}, ${x.slots.reduce((a, y) => a + y.sets, 0)} sets${x.mine ? ', your version' : ''}`} onClick={() => setOpen(x.id)} icon={<Dumbbell size={21} />} right={<ChevronRight />} />)}<Btn kind="soft" full onClick={() => s.active ? go('workout') : setFree(true)}><Plus size={19} />Empty workout</Btn><Btn kind="soft" full onClick={() => setAll(true)}><Rotate3d size={20} />Every exercise in 3D</Btn></div>
     <Sheet open={!!sess} close={() => setOpen(null)} title={sess?.name}>{sess && <Preview sess={sess} close={() => setOpen(null)} />}</Sheet>
     <Picker open={all} close={() => setAll(false)} title="Every exercise in 3D" look pick={setForm} /><Info id={form} close={() => setForm(null)} />
     <Sheet open={ai} close={() => setAi(false)} title="Tailor my plan"><Tailor close={() => setAi(false)} /></Sheet>
@@ -53,15 +54,15 @@ function Muscles() {
 
 const FEEL: { k: Readiness; name: string; icon: typeof BatteryLow }[] = [{ k: 'tired', name: 'Drained', icon: BatteryLow }, { k: 'ok', name: 'Normal', icon: BatteryMedium }, { k: 'fresh', name: 'Great', icon: BatteryFull }]
 function Preview({ sess, close }: { sess: Session; close: () => void }) {
-  const s = useApp(), h = sleepOf(day(s)), short = h > 0 && h < 6, [feel, setFeel] = useState<Readiness>(short ? 'tired' : 'ok'), w = week(s), todo = prescribe(sess, w, feel), [swap, setSwap] = useState<string | null>(null), [info, setInfo] = useState<string | null>(null)
+  const s = useApp(), h = sleepOf(day(s)), short = h > 0 && h < 6, [feel, setFeel] = useState<Readiness>(short ? 'tired' : 'ok'), w = week(s), todo = prescribe(sess, w, feel), [swap, setSwap] = useState<string | null>(null), [info, setInfo] = useState<string | null>(null), [neu, setNeu] = useState<Change | null>(null)
   return <><p className="dim">{sess.focus}. About {estMinutes(todo)} minutes, {todo.reduce((a, x) => a + x.sets, 0)} sets.</p>
     <div className="col" style={{ gap: 8 }}><h3>How do you feel?</h3><div className="grid3">{FEEL.map(f => <button key={f.k} aria-pressed={feel === f.k} className={`opt center ${feel === f.k ? 'on' : ''}`} style={{ flexDirection: 'column', gap: 4, padding: 12, background: feel === f.k ? undefined : 'var(--card2)' }} onClick={() => setFeel(f.k)}><f.icon /><b className="sm">{f.name}</b></button>)}</div>{feel === 'tired' && <p className="dim sm">{short ? `You slept ${h.toFixed(1)} hours. ` : ''}One set less per exercise and an extra rep in reserve. Still a real workout.</p>}</div>
+    <div className="row between"><h3>Exercises</h3><button className="chip" onClick={() => { close(); go('editDay', { id: sess.id }) }}><Pencil size={17} />Change this day</button></div>
     <div className="list">{todo.map(x => { const g = targetFor(s, x.exId, x); return <div key={x.exId} className="item"><button className="grow" onClick={() => setInfo(x.exId)}><h3>{ex(x.exId).name}</h3><span className="dim sm">{x.sets} × {x.lo} to {x.hi}{g.kg ? `, ${g.move === 'start' ? 'try ' : ''}${kg(g.kg)} kg${ex(x.exId).load === 'db' ? ' each hand' : ''}` : ''}</span>{x.note && <span className="xs dim" style={{ display: 'block' }}>{x.note}</span>}</button><Icon clear label={`3D form of ${ex(x.exId).name}`} onClick={() => setInfo(x.exId)}><Rotate3d size={21} color="var(--gym)" /></Icon><Icon label={`Swap ${ex(x.exId).name}`} onClick={() => setSwap(x.exId)}><RefreshCw size={18} /></Icon></div> })}</div>
     <Btn full onClick={() => { if (s.active) { close(); go('workout'); return } begin(sess, feel); close(); go('workout') }}><Play size={19} fill="currentColor" />{s.active ? 'Back to current workout' : 'Start workout'}</Btn>
-    <Picker open={!!swap} close={() => setSwap(null)} title="Swap for" from={swap ?? undefined} not={sess.slots.map(x => x.exId)} pick={id => { patchPlan(p => swapIn(p, sess.id, swap!, id)); setSwap(null); toast(`${ex(id).name} is in your plan now`) }} />
+    <Picker open={!!swap} close={() => setSwap(null)} title="Swap for" from={swap ?? undefined} not={sess.slots.map(x => x.exId)} pick={id => { setNeu({ kind: 'swap', from: swap!, id }); setSwap(null) }} /><ChangeSheet sid={sess.id} c={neu} close={() => setNeu(null)} />
     <Info id={info} close={() => setInfo(null)} /></>
 }
-export const swapIn = (p: Plan, sid: string, from: string, to: string): Plan => ({ ...p, sessions: p.sessions.map(x => x.id !== sid ? x : { ...x, slots: x.slots.map(y => y.exId !== from ? y : { ...y, exId: to, lo: ex(to).reps[0], hi: ex(to).reps[1], note: undefined, role: !ex(to).compound ? 'iso' : y.role === 'iso' ? 'second' : y.role, rest: REST[!ex(to).compound ? 'iso' : y.role === 'iso' ? 'second' : y.role] }) }) })
 
 export function Picker({ open, close, title, from, not = [], pick, look }: { open: boolean; close: () => void; title: string; from?: string; not?: string[]; look?: boolean; pick: (id: string) => void }) {
   const p = useApp(s => s.profile!), [q, setQ] = useState(''), [m, setM] = useState<Muscle | null>(null), [all, setAll] = useState(!!look)

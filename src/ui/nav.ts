@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { tick } from '../lib/native'
 export type Tab = 'today' | 'gym' | 'food' | 'coach' | 'you'
-export type ScreenName = 'steps' | 'sleep' | 'water' | 'workout' | 'summary' | 'cardioRun' | 'science' | 'plan' | 'editProfile' | 'addFood' | 'body' | 'day' | 'month' | 'reports'
+export type ScreenName = 'steps' | 'sleep' | 'water' | 'workout' | 'summary' | 'cardioRun' | 'science' | 'plan' | 'editProfile' | 'addFood' | 'body' | 'editDay' | 'day' | 'month' | 'reports'
 export interface Screen { name: ScreenName; id: number; p?: Record<string, unknown> }
 interface Nav { tab: Tab; stack: Screen[]; toast: { text: string; id: number } | null; gymTab: 'train' | 'cardio' | 'progress'; closers: (() => void)[]; preview: string | null }
 export const useNav = create<Nav>(() => ({ tab: 'today', stack: [], toast: null, gymTab: 'train', closers: [], preview: null }))

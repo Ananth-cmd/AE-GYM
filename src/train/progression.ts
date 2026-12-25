@@ -3,7 +3,8 @@ import type { Experience, Sex } from '../lib/science'
 
 export type SetKind = 'warm' | 'work' | 'drop' | 'fail'
 export interface SetLog { kg: number; reps: number; rir?: number; kind: SetKind; done: boolean; t?: number; pr?: boolean }
-export interface PastEntry { t: number; sets: SetLog[] }
+/** range: the reps you were aiming for that day. */
+export interface PastEntry { t: number; sets: SetLog[]; range?: [number, number] }
 
 const Y = 86_400_000
 /** Epley, counting reps left in the tank. Only trusted up to 15 total reps. */
@@ -26,13 +27,18 @@ export interface Goalpost { kg: number; reps: number; move: 'start' | 'up' | 're
 /** Double progression: fill the rep range first, then add weight. */
 export function nextTarget(e: Exercise, range: [number, number], history: PastEntry[], body: { weightKg: number; sex: Sex; experience: Experience }, opt: { deload?: boolean; now?: number; rir?: number } = {}): Goalpost {
   const [lo, hi] = range, now = opt.now ?? Date.now()
-  const past = history.map(h => ({ t: h.t, sets: workSets(h.sets) })).filter(h => h.sets.length).sort((a, b) => b.t - a.t)
+  const past = history.map(h => ({ t: h.t, sets: workSets(h.sets), range: h.range })).filter(h => h.sets.length).sort((a, b) => b.t - a.t)
   if (!past.length) {
     const kg = startingWeight(e, body)
     return { kg, reps: lo, move: 'start', why: e.load === 'bw' ? 'First time. Find a version you can do with clean form.' : 'First time, so this is a light guess. Adjust after set one and the app learns your real strength.' }
   }
   const last = past[0], kg = Math.max(...last.sets.map(s => s.kg))
   const top = last.sets.filter(s => s.kg === kg), low = Math.min(...top.map(s => s.reps))
+  // You picked other reps for this lift, so the old weight says little. Work it out again from your strength.
+  if (last.range && Math.abs(last.range[0] - lo) + Math.abs(last.range[1] - hi) > 2 && kg > 0 && e.inc) {
+    const easy = opt.deload || now - last.t > 21 * Y ? 0.9 : 1, to = roundTo(weightFor(Math.max(...last.sets.map(s => e1rm(s.kg, s.reps))), lo, 2) * easy, e.inc)
+    return { kg: Math.max(e.inc, to), reps: lo, move: 'start', why: `New rep range, so the weight is worked out again from your last ${kg} kg.` }
+  }
   if (opt.deload) return { kg: roundTo(kg * 0.9, e.inc), reps: lo, move: 'deload', why: 'Deload week. Easy, crisp reps so fatigue can drop.' }
   if (now - last.t > 21 * Y) return { kg: roundTo(kg * 0.9, e.inc), reps: lo, move: 'back', why: 'It has been over three weeks. Start a little lighter, it comes back fast.' }
   if (low >= hi) {

@@ -19,6 +19,7 @@ import { AddFood, Food } from './screens/Food'
 import { Coach } from './screens/Coach'
 import { EditProfile, Science, You } from './screens/You'
 import { Body } from './screens/Body'
+import { EditDay } from './screens/EditDay'
 import { DayReportScreen, MonthReportScreen, Reports } from './screens/Reports'
 
 const TABS: [Tab, string, typeof House, string][] = [['today', 'Today', House, 'steps'], ['gym', 'Gym', Dumbbell, 'gym'], ['food', 'Food', Utensils, 'food'], ['coach', 'Coach', MessageCircle, 'sleep'], ['you', 'You', User, 'cardio']]
@@ -34,6 +35,7 @@ function render(s: Screen) {
     case 'science': return <Science />
     case 'editProfile': return <EditProfile />
     case 'body': return <Body />
+    case 'editDay': return <EditDay id={String(s.p?.id)} />
     case 'day': return <DayReportScreen key={s.p!.id as string} id={s.p!.id as string} />
     case 'month': return <MonthReportScreen key={s.p!.id as string} id={s.p!.id as string} />
     case 'reports': return <Reports />

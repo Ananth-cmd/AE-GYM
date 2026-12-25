@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Bike, Check, Footprints, Heart, HeartPulse, Pause, Play, Plus, SkipForward, StretchHorizontal, Trash2, Waves, X, TrendingUp, Ship, CircleDashed } from 'lucide-react'
 import { ageOf, cardioOn, day, nextSession, sessionsOn, sleepOf, advice, uid, useApp, weightNow, type Run, type State } from '../lib/store'
 import { dayKey, lastDays, mmss, nice } from '../lib/dates'
+import { isLegDay } from '../train/edit'
 import { cardioKcal, idea, MODES, planCardio, weeklyCardio, type CardioIdea, type Effort, type Mode } from '../train/cardio'
 import { Btn, Card, Chip, Icon, Ring, Seg, Sheet, Step, col, nf, useBackCloses, useSecond } from '../ui/kit'
 import { back, go, toast } from '../ui/nav'
@@ -11,7 +12,7 @@ import { cheer, chime, native } from '../lib/native'
 const ICON: Record<Mode, typeof Bike> = { treadmill: TrendingUp, walk: Footprints, run: HeartPulse, cycle: Bike, row: Ship, stairs: StretchHorizontal, elliptical: CircleDashed, swim: Waves, rope: Heart }
 const ctx = (s: State) => {
   const k = dayKey(s.now), from = lastDays(7, k)[0], did = sessionsOn(s, k), r = advice(s, k), legs = (x: string) => ['legs', 'lower', 'full'].includes(x), next = nextSession(s), h = sleepOf(day(s, k)), after = s.plan!.sessions[(s.plan!.sessions.indexOf(next) + 1) % s.plan!.sessions.length]
-  return { goal: s.profile!.goal, experience: s.profile!.experience, age: ageOf(s.profile!), kg: weightNow(s), week: s.cardio.filter(c => c.day >= from), legsToday: did.length ? did.some(x => legs(x.kind)) : !r.rest && legs(next.kind), legsTomorrow: legs(did.length || r.rest ? next.kind : after.kind), restDay: r.rest && !did.length, tired: h > 0 && h < 5.5, likes: s.profile!.likes }
+  return { goal: s.profile!.goal, experience: s.profile!.experience, age: ageOf(s.profile!), kg: weightNow(s), week: s.cardio.filter(c => c.day >= from), legsToday: did.length ? did.some(x => legs(x.kind)) : !r.rest && isLegDay(next), legsTomorrow: isLegDay(did.length || r.rest ? next : after), restDay: r.rest && !did.length, tired: h > 0 && h < 5.5, likes: s.profile!.likes }
 }
 export const cardioPlan = (s: State) => planCardio(ctx(s))
 

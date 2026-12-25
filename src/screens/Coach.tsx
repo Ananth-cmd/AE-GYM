@@ -5,7 +5,7 @@ import { patchPlan, rebuildPlan, setProfile, uid, useApp, type Chat } from '../l
 import { AiError, askCoach } from '../lib/ai'
 import { answers, insights, report } from '../lib/insights'
 import { Btn, Card, Chip, Icon, Opt, col } from '../ui/kit'
-import { swapIn } from './Gym'
+import { addTo, removeFrom, setSlot, swapIn } from '../train/edit'
 import { NeedKey } from './Food'
 import { cheer, tick } from '../lib/native'
 import { go, toast } from '../ui/nav'
@@ -23,8 +23,10 @@ export function Coach() {
   const apply = (c: Chat) => {
     const a = c.action!, d = a.data
     if (a.kind === 'swap') patchPlan(p => swapIn(p, String(d.session), String(d.from), String(d.to)))
-    if (a.kind === 'sets') patchPlan(p => ({ ...p, sessions: p.sessions.map(x => x.id !== d.session ? x : { ...x, slots: x.slots.map(y => y.exId === d.from ? { ...y, sets: Number(d.sets) } : y) }) }))
-    if (a.kind === 'days') { setProfile({ days: Number(d.days) }); rebuildPlan() }
+    if (a.kind === 'sets') patchPlan(p => setSlot(p, String(d.session), String(d.from), { sets: Number(d.sets) }))
+    if (a.kind === 'add') patchPlan(p => addTo(p, String(d.session), String(d.to), Number(d.sets)))
+    if (a.kind === 'remove') patchPlan(p => removeFrom(p, String(d.session), String(d.from)))
+    if (a.kind === 'days') { const was = useApp.getState().profile; setProfile({ days: Number(d.days) }); rebuildPlan(was) }
     useApp.setState(x => ({ chat: x.chat.map(y => y.id === c.id ? { ...y, action: { ...a, done: true } } : y) })); cheer(); toast('Plan updated')
   }
   return <><div className="page" style={{ ...col('sleep'), paddingBottom: 'calc(var(--bottom) + var(--nav) + 100px)' }}><div className="row between"><h1>Coach</h1>{s.chat.length > 0 && <Icon clear label="Clear chat" onClick={() => useApp.setState({ chat: [] })}><Trash2 size={20} /></Icon>}</div>

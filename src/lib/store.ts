@@ -8,6 +8,7 @@ import { burnedSoFar, gymKcal, targets, tdee, waterTarget, weightTrend, KCAL_PER
 import type { FoodItem } from './foods'
 import { sum } from './foods'
 import type { Joint, Muscle, Setup } from '../train/exercises'
+import { keepMine } from '../train/edit'
 import { blockWeek, buildPlan, restAdvice, shiftFor, type Kind, type Plan, type Readiness, type Todo } from '../train/planner'
 import type { PastEntry, SetLog } from '../train/progression'
 import type { CardioIdea, CardioLog, Mode } from '../train/cardio'
@@ -27,7 +28,7 @@ export interface Weigh { key: string; kg: number; waist?: number }
 export interface ItemLog { exId: string; sets: SetLog[]; todo?: Todo; note?: string }
 export interface SessionLog { id: string; t: number; day: string; minutes: number; name: string; kind: Kind | 'free'; planId?: string; items: ItemLog[]; prs: number }
 export interface Active { id: string; t: number; name: string; kind: Kind | 'free'; planId?: string; items: ItemLog[]; restUntil?: number; restTotal?: number; feel: Readiness; prs: number }
-export interface Chat { id: string; me: boolean; text: string; action?: { label: string; done?: boolean; kind: 'swap' | 'sets' | 'days'; data: Record<string, string | number> } }
+export interface Chat { id: string; me: boolean; text: string; action?: { label: string; done?: boolean; kind: 'add' | 'remove' | 'swap' | 'sets' | 'days'; data: Record<string, string | number> } }
 
 export type Macros = Pick<Targets, 'kcal' | 'protein' | 'carbs' | 'fat'>
 /**
@@ -208,7 +209,7 @@ export function nextSession(s: State) {
   const i = last ? p.sessions.findIndex(x => x.id === last.planId) : -1
   return p.sessions[(i + 1) % p.sessions.length]
 }
-export const pastFor = (s: State, exId: string): PastEntry[] => s.sessions.flatMap(x => x.items.filter(i => i.exId === exId).map(i => ({ t: x.t, sets: i.sets })))
+export const pastFor = (s: State, exId: string): PastEntry[] => s.sessions.flatMap(x => x.items.filter(i => i.exId === exId).map(i => ({ t: x.t, sets: i.sets, range: i.todo && [i.todo.lo, i.todo.hi] })))
 export const sleepOf = (d: DayLog) => d.sleep ? asleepMs(d.sleep) / 3_600_000 : 0
 
 export type Quest = 'sleep' | 'move' | 'drink' | 'fuel' | 'train'
@@ -242,7 +243,8 @@ export const setProfile = (p: Partial<Profile>) => { set(s => s.profile ? { prof
 export const setSettings = (p: Partial<Settings>) => { set(s => ({ settings: { ...s.settings, ...p } })); if ('measured' in p) replan() }
 export const weigh = (kg: number, waist?: number) => set(s => { const key = dayKey(); const old = s.weights.find(w => w.key === key); return { weights: [...s.weights.filter(w => w.key !== key), { key, kg, waist: waist ?? old?.waist }].sort((a, b) => a.key.localeCompare(b.key)) } })
 export const planInput = (p: Profile) => ({ goal: p.goal, experience: p.experience, days: p.days, minutes: p.minutes, setup: p.setup, avoid: p.avoid, priority: p.priority })
-export const rebuildPlan = () => set(s => s.profile ? { plan: buildPlan(planInput(s.profile)) } : {})
+/** was: the profile before the change. With it, the days you changed yourself stay. */
+export const rebuildPlan = (was?: Profile | null) => set(s => { if (!s.profile) return {}; const i = planInput(s.profile), fresh = buildPlan(i); return { plan: was ? keepMine(fresh, s.plan, was, i) : fresh } })
 export const newBlock = () => set({ blockStart: Date.now(), blockShift: 0 })
 export const patchPlan = (f: (p: Plan) => Plan) => set(s => ({ plan: s.plan && f(s.plan) }))
 export const start = (profile: Profile) => { set({ profile, plan: buildPlan(planInput(profile)), weights: [{ key: dayKey(), kg: profile.startKg }], blockStart: Date.now(), blockShift: 0, checks: [] }); checkIn() }

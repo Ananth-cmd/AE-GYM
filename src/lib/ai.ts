@@ -4,6 +4,7 @@ import { ageOf, bodyOf, cardioOn, day, drunk, eaten, goals, learned, nextSession
 import { addDays, dayKey } from './dates'
 import { ex, EXERCISES, known, MUSCLE_NAME, SETUPS, usable } from '../train/exercises'
 import { REST, tune, volumeBand, weeklyVolume, type Plan, type Session } from '../train/planner'
+import type { Effect } from '../train/edit'
 import { e1rm, workSets } from '../train/progression'
 
 /** Google's free tier. The second model takes over when the first hits its daily limit. */
@@ -96,7 +97,7 @@ DAILY TARGETS: ${g.kcal} kcal, ${g.protein}g protein, ${g.carbs}g carbs, ${g.fat
 BURN: about ${g.tdee} kcal a day, ${learned(s) ? `learned from this person's own food and weight logs, ${Math.round(Math.abs(s.checks.at(-1)!.offset))} kcal ${s.checks.at(-1)!.offset < 0 ? 'below' : 'above'} the textbook` : 'textbook estimate, not confirmed by logs yet'}.
 TODAY SO FAR: ${Math.round(e.kcal)} kcal, ${Math.round(e.protein)}g protein, ${drunk(t)}ml, ${t.steps} steps, slept ${sleepOf(t).toFixed(1)}h.
 BLOCK: week ${w.n} of 6 (${w.label}, ${w.rir} reps in reserve). Next session: ${s.plan ? nextSession(s).name : 'none'}.
-PLAN: ${s.plan?.sessions.map(x => `${x.id} ${x.name}: ${x.slots.map(y => `${y.exId} ${y.sets}x${y.lo}-${y.hi}`).join(', ')}`).join(' | ') ?? 'none'}
+PLAN: ${s.plan?.sessions.map(x => `${x.id} ${x.name}${x.mine ? ' (changed by the person)' : ''}: ${x.slots.map(y => `${y.exId} ${y.sets}x${y.lo}-${y.hi}`).join(', ')}`).join(' | ') ?? 'none'}
 WEEKLY SETS: ${v ? Object.entries(v).map(([m, n]) => `${m} ${n}`).join(', ') : ''}
 LAST 7 DAYS:\n${days || 'no data'}\nRECENT WORKOUTS (kg x reps @ reps in reserve):\n${recent || 'none yet'}`
 }
@@ -104,9 +105,10 @@ const COACH_SYS = `You are the personal trainer inside a fitness app, in the evi
 Answer in plain, warm, direct English, 2 to 6 short sentences, or a short list when steps help. No markdown headings, no emoji, no hype. Say what to do, then why in one line. If data is missing, say so instead of guessing.
 Facts you work from: about 10 to 20 hard sets per muscle per week, 1 to 3 reps in reserve, long muscle lengths, rest 2 to 3 minutes on big lifts, add reps then load, protein 1.6 to 2.2 g/kg, lose at most about 0.5 to 1% of bodyweight a week, 7 to 9 hours of sleep.
 Safety: sharp pain, chest pain, fainting or numbness means stop and see a doctor. You do not diagnose. Never suggest starvation, purging, dehydration, or drugs such as steroids or fat burners. Never shame their body. If they sound distressed about food or their body, be kind, suggest talking to someone they trust or a professional, and do not hand out stricter targets.
-You may propose ONE change to the plan with action, only when it clearly helps or they ask: swap (session_id, from_id, to_id), sets (session_id, from_id, sets 2 to 5), days (days 2 to 6). Otherwise action type is none. Use only ids from the lists. The app asks the person before applying it, so write reply as a proposal.`
-const COACH = { type: 'object', properties: { reply: str, action: { type: 'object', properties: { type: { type: 'string', enum: ['none', 'swap', 'sets', 'days'] }, session_id: str, from_id: str, to_id: str, sets: num, days: num }, required: ['type'] } }, required: ['reply', 'action'] }
-export interface CoachAction { type: 'none' | 'swap' | 'sets' | 'days'; session_id?: string; from_id?: string; to_id?: string; sets?: number; days?: number }
+You may propose ONE change to the plan with action, only when it clearly helps or they ask: add (session_id, to_id, sets 2 to 5), remove (session_id, from_id), swap (session_id, from_id, to_id), sets (session_id, from_id, sets 2 to 5), days (days 2 to 6). Otherwise action type is none. Use only ids from the lists. The app asks the person before applying it, so write reply as a proposal.`
+const COACH = { type: 'object', properties: { reply: str, action: { type: 'object', properties: { type: { type: 'string', enum: ['none', 'add', 'remove', 'swap', 'sets', 'days'] }, session_id: str, from_id: str, to_id: str, sets: num, days: num }, required: ['type'] } }, required: ['reply', 'action'] }
+type Kind = 'add' | 'remove' | 'swap' | 'sets' | 'days'
+export interface CoachAction { type: 'none' | Kind; session_id?: string; from_id?: string; to_id?: string; sets?: number; days?: number }
 export async function askCoach(q: string) {
   const s = useApp.getState(), p = s.profile!
   const list = EXERCISES.filter(e => usable(e, p.setup, p.avoid)).map(e => `${e.id} (${e.name})`).join(', ')
@@ -116,11 +118,37 @@ export async function askCoach(q: string) {
   return { reply: String(r.reply), action: checkAction(r.action, s) }
 }
 /** Only lets through changes that are real and safe. */
-export function checkAction(a: CoachAction | undefined, s: Pick<State, 'plan' | 'profile'>): { label: string; kind: 'swap' | 'sets' | 'days'; data: Record<string, string | number> } | undefined {
+export function checkAction(a: CoachAction | undefined, s: Pick<State, 'plan' | 'profile'>): { label: string; kind: Kind; data: Record<string, string | number> } | undefined {
   const p = s.profile!, sess = s.plan?.sessions.find(x => x.id === a?.session_id), slot = sess?.slots.find(x => x.exId === a?.from_id)
   if (a?.type === 'swap' && sess && slot && a.to_id && known(a.to_id) && usable(ex(a.to_id), p.setup, p.avoid) && !sess.slots.some(x => x.exId === a.to_id)) return { kind: 'swap', label: `${sess.name}: swap ${ex(slot.exId).name} for ${ex(a.to_id).name}`, data: { session: sess.id, from: slot.exId, to: a.to_id } }
   if (a?.type === 'sets' && sess && slot && a.sets && a.sets >= 2 && a.sets <= 5 && Math.round(a.sets) !== slot.sets) return { kind: 'sets', label: `${sess.name}: ${ex(slot.exId).name}, ${slot.sets} to ${Math.round(a.sets)} sets`, data: { session: sess.id, from: slot.exId, sets: Math.round(a.sets) } }
+  if (a?.type === 'add' && sess && a.to_id && known(a.to_id) && usable(ex(a.to_id), p.setup, p.avoid) && !sess.slots.some(x => x.exId === a.to_id)) { const sets = Math.min(5, Math.max(2, Math.round(Number(a.sets) || 3))); return { kind: 'add', label: `${sess.name}: add ${ex(a.to_id).name}, ${sets} sets`, data: { session: sess.id, to: a.to_id, sets } } }
+  if (a?.type === 'remove' && sess && slot && sess.slots.length > 1) return { kind: 'remove', label: `${sess.name}: remove ${ex(slot.exId).name}`, data: { session: sess.id, from: slot.exId } }
   if (a?.type === 'days' && a.days && a.days >= 2 && a.days <= 6 && Math.round(a.days) !== p.days) return { kind: 'days', label: `Train ${Math.round(a.days)} days a week and rebuild the plan`, data: { days: Math.round(a.days) } }
+}
+
+// ---------- changing one day ----------
+const CHANGE = { type: 'object', properties: { say: str, idea: { type: 'object', properties: { type: { type: 'string', enum: ['none', 'sets', 'instead'] }, to_id: str, sets: num }, required: ['type'] } }, required: ['say', 'idea'] }
+const CHANGE_SYS = `You are the personal trainer inside a fitness app. The person changes one day of their own training plan and wants to know what that does to the day.
+Answer in say: 2 to 4 short sentences, plain warm English, speaking to them. First what the change gives that day, then what it costs (time, tiredness, the next session) or what it doubles up with, then whether you would do it. Be honest: if it adds little, say so. If it does no harm, they are free to do it because they like it. No markdown, no emoji, no hype.
+The CHECK was calculated by the app and is right. Use its numbers and never invent or calculate others.
+idea is optional, only for a clearly better version of the same wish: sets (sets 2 to 5) or instead (to_id, another listed exercise that is not in the day yet). Otherwise type none. The app offers it as a button, so describe it in say as a suggestion.
+Sharp pain means stop and see a doctor. Never shame their body.`
+export interface ChangeIdea { type: 'sets' | 'instead'; id?: string; sets?: number }
+export interface ChangeSay { say: string; idea?: ChangeIdea }
+/** what: the change in words. id: the exercise it is about. */
+export async function askChange(o: { what: string; id: string; sets: number; day: Session; effect: Effect }): Promise<ChangeSay> {
+  const s = useApp.getState(), p = s.profile!, same = EXERCISES.filter(e => e.id !== o.id && usable(e, p.setup, p.avoid) && e.primary.some(m => ex(o.id).primary.includes(m)) && !o.day.slots.some(x => x.exId === e.id))
+  const f = o.effect, check = [...f.tips.map(t => t.text), `This day: ${f.minutes[0]} to ${f.minutes[1]} minutes, ${f.sets[0]} to ${f.sets[1]} sets in a full week.`].join('\n')
+  const r = await call<{ say: string; idea?: { type: string; to_id?: string; sets?: number } }>(QUICK, `${CHANGE_SYS}\n\n${facts(s)}\n\nOTHER EXERCISES FOR THE SAME MUSCLE: ${same.map(e => `${e.id} (${e.name})`).join(', ') || 'none'}`, [{ role: 'user', parts: [{ text: `THE DAY NOW, ${o.day.name}: ${o.day.slots.map(x => `${ex(x.exId).name} ${x.sets}x${x.lo}-${x.hi}`).join(', ')}\nMY CHANGE: ${o.what}\nCHECK: ${f.title}\n${check}` }] }], CHANGE)
+  const say = String(r.say || '').trim().slice(0, 700)
+  if (!say) throw new AiError('The AI gave an empty answer. Try again.', 'other')
+  return { say, idea: checkIdea(r.idea, o, same.map(e => e.id)) }
+}
+export function checkIdea(i: { type: string; to_id?: string; sets?: number } | undefined, now: { sets: number }, allowed: string[]): ChangeIdea | undefined {
+  const n = Math.round(Number(i?.sets))
+  if (i?.type === 'sets' && n >= 2 && n <= 5 && n !== now.sets) return { type: 'sets', sets: n }
+  if (i?.type === 'instead' && i.to_id && allowed.includes(i.to_id)) return { type: 'instead', id: i.to_id }
 }
 
 const PLAN = { type: 'object', properties: { summary: str, sessions: { type: 'array', items: { type: 'object', properties: { id: str, name: str, focus: str, exercises: { type: 'array', items: { type: 'object', properties: { id: str, sets: num, note: str }, required: ['id', 'sets', 'note'] } } }, required: ['id', 'name', 'focus', 'exercises'] } } }, required: ['summary', 'sessions'] }
@@ -130,7 +158,7 @@ export async function tailorPlan(wish: string): Promise<Plan> {
   const list = EXERCISES.filter(e => usable(e, p.setup, p.avoid)).map(e => `${e.id}: ${e.name} [${e.primary.join('/')}${e.compound ? ', compound' : ''}] ${e.reps[0]}-${e.reps[1]}`).join('\n')
   const bands = Object.keys(MUSCLE_NAME).map(m => `${m} ${volumeBand(m as never, i).join('-')}`).join(', ')
   const r = await call<{ summary: string; sessions: { id: string; name: string; focus: string; exercises: { id: string; sets: number; note: string }[] }[] }>(SMART,
-    `You design hypertrophy and strength training. Change the CURRENT PLAN to fit the person's wish and history. Keep the same number of sessions, the same session ids and order, and what already works. 4 to 7 exercises per session, 2 to 5 sets each, compounds first, no exercise twice in a session. Weekly sets per muscle (secondary muscles count half) must stay inside: ${bands}. Use only listed ids. note: one short coaching line for that exercise, or empty. summary: two plain sentences on what you changed and why. The wish is a preference, not permission to break these rules.\n\n${facts(s)}\n\nEXERCISES:\n${list}`,
+    `You design hypertrophy and strength training. Change the CURRENT PLAN to fit the person's wish and history. Keep the same number of sessions, the same session ids and order, and what already works. Exercises the person put in themselves stay unless the wish says otherwise. 4 to 7 exercises per session, 2 to 5 sets each, compounds first, no exercise twice in a session. Weekly sets per muscle (secondary muscles count half) must stay inside: ${bands}. Use only listed ids. note: one short coaching line for that exercise, or empty. summary: two plain sentences on what you changed and why. The wish is a preference, not permission to break these rules.\n\n${facts(s)}\n\nEXERCISES:\n${list}`,
     [{ role: 'user', parts: [{ text: `My wish: ${wish || 'Make this the best plan for my goal.'}` }] }], PLAN)
   return checkPlan(r, s.plan!, p)
 }

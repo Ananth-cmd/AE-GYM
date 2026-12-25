@@ -4,7 +4,8 @@ import type { Experience, Goal } from '../lib/science'
 export type Role = 'main' | 'second' | 'iso'
 export interface Slot { exId: string; sets: number; lo: number; hi: number; rest: number; role: Role; note?: string }
 export type Kind = 'push' | 'pull' | 'legs' | 'upper' | 'lower' | 'full'
-export interface Session { id: string; name: string; kind: Kind; focus: string; slots: Slot[] }
+/** mine: you changed this day yourself, so a rebuilt plan keeps it. */
+export interface Session { id: string; name: string; kind: Kind; focus: string; slots: Slot[]; mine?: boolean }
 export interface Plan { createdAt: number; split: string; sessions: Session[]; source: 'engine' | 'ai'; summary: string }
 export interface PlanInput { goal: Goal; experience: Experience; days: number; minutes: number; setup: Setup; avoid: Joint[]; priority: Muscle[] }
 
@@ -168,7 +169,7 @@ export function prescribe(s: Session, w: Week, r: Readiness = 'ok'): Todo[] {
   const ease = s.slots.map(x => x.sets)
   if (w.setMul === 0.8) for (let cut = Math.round(ease.reduce((a, b) => a + b, 0) * 0.2), i = ease.length - 1, idle = 0; cut > 0 && idle < ease.length; i = (i || ease.length) - 1) if (ease[i] > 2) { ease[i]--; cut--; idle = 0 } else idle++
   return s.slots.map((x, i) => {
-    let sets = w.setMul === 0.8 ? ease[i] : Math.max(w.setMul === 0.5 ? 1 : 2, Math.round(x.sets * w.setMul)), rir = w.rir
+    let sets = w.setMul === 0.8 ? ease[i] : Math.max(w.setMul === 0.5 ? 1 : Math.min(2, x.sets), Math.round(x.sets * w.setMul)), rir = w.rir
     if (r === 'tired' && w.setMul !== 0.5) { if (sets > 2) sets--; rir++ }
     if (w.label === 'Peak' && x.role === 'iso' && r !== 'tired') rir = 0
     return { ...x, sets, rir }
