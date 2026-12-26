@@ -26,7 +26,7 @@ Google plans to limit apps from unverified developers worldwide in 2027. If the 
 
 ## Turn on the AI (free, optional)
 
-Photo scanning, free-text food estimates and the coach chat use Google Gemini's free tier.
+Photo scanning, free-text food estimates and the coach chat use Google Gemini's free tier. You can say what the food is before a scan, and correct the result afterwards: in words, or by changing the name, amount and numbers yourself.
 
 1. Go to https://aistudio.google.com/apikey and sign in.
 2. Tap "Create API key" and copy it.

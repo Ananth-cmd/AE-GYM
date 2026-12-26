@@ -76,4 +76,17 @@ export function parseMeal(text: string): { items: FoodItem[]; unknown: string[] 
   }
   return { items, unknown }
 }
+/** "It was chicken rice, not fried rice" becomes "chicken rice". */
+export const plainly = (text: string) => text.trim().replace(/^(no[,.]?\s+)?(actually[,]?\s+)?((it|this|that)([’']?s| is| was)|they were|i had|i ate)\s+(actually\s+)?/i, '').replace(/^not\s[^,.]*[,.]\s*(it was |it[’']?s |but )?/i, '').replace(/[,.]?\s+(and |but )?not\s[^,.]*/i, '').replace(/\.(\s+|$)/g, ', ').replace(/[,\s]+$/, '').trim()
+const HALF = /(^|[,.])?\s*\b(but |and )?(i )?(only )?(ate|had|finished|left|eaten)( about| only)? (a )?half( of (it|that))?(?=\s*([,.]|$))|[,.]\s*half (a |the )?(portion|plate|bowl)(?=\s*([,.]|$))/i
+/** A correction in your own words, understood without AI: "It was chicken rice, not fried rice. I ate half". */
+export function told(text: string) {
+  const half = HALF.test(text), say = plainly(text.replace(HALF, '')), p = parseMeal(say)
+  return { name: say.slice(0, 40).replace(/^./, c => c.toUpperCase()), unknown: p.unknown, items: half ? p.items.map(f => resize(f, 0.5)) : p.items }
+}
+/** One food turns out to be another. The amount on the plate stays the same. */
+export function become(was: FoodItem, to: FoodItem): FoodItem {
+  const { name, portion, grams, kcal, protein, carbs, fat, fiber, waterMl } = to, f = { name, portion, grams, kcal, protein, carbs, fat, fiber, waterMl }
+  return was.grams > 0 && grams > 0 && was.grams !== grams ? { ...scale(f, was.grams / grams), portion: `${was.grams} g` } : f
+}
 export const sum = (items: FoodItem[]) => items.reduce((a, f) => ({ kcal: a.kcal + f.kcal, protein: a.protein + f.protein, carbs: a.carbs + f.carbs, fat: a.fat + f.fat, fiber: a.fiber + f.fiber, waterMl: a.waterMl + f.waterMl }), { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, waterMl: 0 })
