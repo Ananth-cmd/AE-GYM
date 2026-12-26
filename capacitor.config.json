@@ -1,6 +1,6 @@
 {
   "appId": "com.aegym.app",
-  "appName": "AE GYM",
+  "appName": "Oxblood",
   "webDir": "dist",
   "backgroundColor": "#101216",
   "android": { "allowMixedContent": false },

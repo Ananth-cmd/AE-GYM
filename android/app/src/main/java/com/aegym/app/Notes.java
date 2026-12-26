@@ -43,7 +43,7 @@ final class Notes {
     }
 
     private static NotificationCompat.Builder base(Context c, String channel, String title, String text) {
-        return new NotificationCompat.Builder(c, channel).setSmallIcon(R.drawable.ic_stat).setColor(0xFFFF6B45).setContentTitle(title).setContentText(text).setStyle(new NotificationCompat.BigTextStyle().bigText(text)).setContentIntent(open(c)).setAutoCancel(true);
+        return new NotificationCompat.Builder(c, channel).setSmallIcon(R.drawable.ic_stat).setColor(0xFF8F1B36).setContentTitle(title).setContentText(text).setStyle(new NotificationCompat.BigTextStyle().bigText(text)).setContentIntent(open(c)).setAutoCancel(true);
     }
 
     static void water(Context c, int id, String title, String text, int cup) {

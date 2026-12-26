@@ -1,19 +1,21 @@
-# AE GYM
+<img src="public/oxblood.svg" width="96" alt="Oxblood logo: a maroon ox on black">
+
+# Oxblood
 
 A personal, all-in-one fitness app for Android: training, food, water, steps, sleep and cardio in one place. Everything is stored on the phone. There is no account and no server.
 
 ## Install on your phone
 
-1. Connect the phone by USB, choose "File transfer", and copy `AE-GYM.apk` into its Download folder.
+1. Connect the phone by USB, choose "File transfer", and copy `Oxblood.apk` into its Download folder.
 2. On the phone, open it from the Files app. Allow installs from that app when Android asks, then tap Install.
 3. Go back to that setting and switch it off again.
-4. Open AE GYM, answer the setup questions, then switch on the four permissions.
+4. Open Oxblood, answer the setup questions, then switch on the four permissions.
 
-If Android greys out "Spot my sleep" with a "Restricted setting" message, open Settings, Apps, AE GYM, tap the three dots at the top right and choose "Allow restricted settings". Then try again.
+If Android greys out "Spot my sleep" with a "Restricted setting" message, open Settings, Apps, Oxblood, tap the three dots at the top right and choose "Allow restricted settings". Then try again.
 
 To update later, install the new APK over the old one. Your data stays.
 
-Google plans to limit apps from unverified developers worldwide in 2027. If the phone refuses the app then, either install by USB with `adb install -r AE-GYM.apk`, or switch on "Apps from unverified developers" in Developer options (one-day wait). Details: https://developer.android.com/developer-verification/guides/faq
+Google plans to limit apps from unverified developers worldwide in 2027. If the phone refuses the app then, either install by USB with `adb install -r Oxblood.apk`, or switch on "Apps from unverified developers" in Developer options (one-day wait). Details: https://developer.android.com/developer-verification/guides/faq
 
 ## Security
 
@@ -78,12 +80,12 @@ Needs Node, a JDK that Gradle accepts and the Android SDK (looked up in `ANDROID
 npm install
 npm run dev     # in the browser, add ?demo to the address for sample data
 npm test
-npm run apk     # builds AE-GYM.apk
+npm run apk     # builds Oxblood.apk
 ```
 
 To check form by eye, run the dev server and open `/dev/forms.html?ids=bench,squat&t=0,0.5,1`, or add `&cues` to see the tips. That page is not part of the app. `npm test` checks every exercise for joint limits, hands and feet on target, nothing passing through the body, and the safety rules of the main lifts.
 
-The first build makes a private signing key in `.aegym` in your home folder, outside this project. Android only installs an update signed with the same key, so keep a private copy of that folder and never share or commit it. If it is lost, save a backup in the app, uninstall, install, and restore with "I have a backup".
+The first build makes a private signing key in `.aegym` (from the app's first name, AE GYM) in your home folder, outside this project. Android only installs an update signed with the same key, so keep a private copy of that folder and never share or commit it. If it is lost, save a backup in the app, uninstall, install, and restore with "I have a backup".
 
 ## Where things are
 

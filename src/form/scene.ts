@@ -8,7 +8,7 @@ export type Look = 'steel' | 'frame' | 'pad' | 'plate' | 'grip' | 'cable' | 'woo
 /** Equipment is made of rods (a to b) and boxes (middle, size, turn). */
 export type Prim = { k: 'rod'; a: V; b: V; r: number; m: Look } | { k: 'box'; at: V; size: V; q?: Quaternion; m: Look }
 
-const SKIN = new Color('#d6d2d0'), DRESS = ['#d6d2d0', '#4a5470', '#39415a', '#4b4340'].map(c => new Color(c)), MAIN = new Color('#ff5a30'), HELP = new Color('#e8a08a'), CALM = new Color('#c3c0c2')
+const SKIN = new Color('#d6d2d0'), DRESS = ['#d6d2d0', '#4a5470', '#39415a', '#4b4340'].map(c => new Color(c)), MAIN = new Color('#c01f45'), HELP = new Color('#dc93a2'), CALM = new Color('#c3c0c2')
 interface Part { v: number; t: number; pos: number; rest: number; tri: number }
 interface Body { info: { muscles: string[]; parts: Record<string, Part> }; base: number; buf: ArrayBuffer }
 export const open = (buf: ArrayBuffer): Body => { const n = new DataView(buf).getUint32(0, true); return { info: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), base: 4 + n, buf } }

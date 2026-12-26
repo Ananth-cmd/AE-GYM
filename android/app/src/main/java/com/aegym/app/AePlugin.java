@@ -334,7 +334,7 @@ public class AePlugin extends Plugin {
 
     @PluginMethod
     public void exportFile(PluginCall call) {
-        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, call.getString("name", "ae-gym.json"));
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, call.getString("name", "oxblood.json"));
         startActivityForResult(call, i, "exported");
     }
 

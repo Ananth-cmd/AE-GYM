@@ -24,7 +24,7 @@ function TypeSteps({ close }: { close: () => void }) {
 export function Steps() {
   const s = useApp(), k = dayKey(s.now), d = day(s, k), p = s.profile!, b = burned(s, k), kg = weightNow(s), body = bodyOf(p, kg)
   const wk = lastDays(7, k).map(x => { const v = s.days[x]?.steps ?? 0; return { k: x, label: weekday(x, 'narrow'), v, tip: `${nice(x)}: ${nf(v)}` } }), km = stepsKm(d.steps, body.heightCm)
-  const parts = [['Staying alive', b.rest, 'var(--dim)'], ['Steps', b.steps, 'var(--steps)'], ['Gym', b.gym, 'var(--gym)'], ['Cardio', b.cardio, 'var(--cardio)']] as const
+  const parts = [['Staying alive', b.rest, 'var(--dim)'], ['Steps', b.steps, 'var(--steps)'], ['Gym', b.gym, 'var(--gym-hi)'], ['Cardio', b.cardio, 'var(--cardio)']] as const
   const [edit, setEdit] = useState(false), left = p.stepGoal - d.steps
   return <Screen c="steps" title="Steps" hero={<div className="center"><Track v={d.steps / p.stepGoal} h={210} w={9}><button className="center" aria-label={`${nf(d.steps)} steps, tap to change`} onClick={() => setEdit(true)}><div className="xl" style={{ fontSize: 50 }}>{nf(d.steps)}</div><b className="row" style={{ justifyContent: 'center', gap: 6 }}>of {nf(p.stepGoal)}<Pencil size={15} /></b></button></Track><p className="b" style={{ marginTop: 14 }}>{left > 0 ? `About ${Math.ceil(left / 110)} minutes of walking to go` : 'Goal done. Anything more is a bonus.'}</p></div>}>
     {!s.perms.activity && <Card title="Turn on step counting"><p className="dim">Your phone counts steps in the background, even when this app is closed.</p><Btn full onClick={async () => { await native.askActivity(); syncPhone() }}>Allow steps</Btn></Card>}

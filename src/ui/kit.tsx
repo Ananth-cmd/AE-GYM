@@ -5,7 +5,9 @@ import { ChevronLeft, Minus, Plus } from 'lucide-react'
 import { tap, tick } from '../lib/native'
 import { back, useNav } from './nav'
 
-export const col = (c: string) => ({ '--c': `var(--${c})` }) as CSSProperties
+/** A section's colour, the text that goes on it, and a shade that stays clear as a thin line or an icon. */
+export const col = (c: string) => ({ '--c': `var(--${c})`, '--on': `var(--${c}-on, var(--dark))`, '--tone': `var(--${c}-tone, 20 22 27)`, '--hi': bright(c) }) as CSSProperties
+export const bright = (c: string) => `var(--${c}-hi, var(--${c}))`
 export const spring = { type: 'spring', stiffness: 380, damping: 32 } as const
 export const nf = (n: number) => Math.round(n).toLocaleString()
 /** For estimates, where the last digit would only pretend to be exact. */
@@ -97,7 +99,7 @@ export function Bars({ data, goal, c, h = 130, f = nf, pick }: { data: BarDatum[
     <div style={{ position: 'relative', height: h, display: 'flex', gap: data.length > 12 ? 2 : 7 }}>
       {goal ? <span style={{ position: 'absolute', left: 0, right: 0, bottom: `${goal / top * 100}%`, borderTop: '2px solid var(--dim)', opacity: .7, zIndex: 1, pointerEvents: 'none' }} /> : null}
       {data.map(d => <button key={d.k} aria-label={d.tip} onPointerEnter={() => setOn(d.k)} onClick={() => { tick(); setOn(d.k) }} style={{ flex: 1, height: '100%', display: 'flex', alignItems: 'flex-end' }}>
-        <motion.span initial={{ height: 0 }} animate={{ height: `${Math.max(d.v ? 3 : 1.5, d.v / top * 100)}%` }} transition={{ type: 'spring', stiffness: 160, damping: 20 }} style={{ width: '100%', borderRadius: data.length > 12 ? '4px 4px 0 0' : '8px 8px 0 0', background: d.v ? `var(--${c})` : 'var(--card2)', opacity: d.k === sel.k ? 1 : 0.5 }} /></button>)}
+        <motion.span initial={{ height: 0 }} animate={{ height: `${Math.max(d.v ? 3 : 1.5, d.v / top * 100)}%` }} transition={{ type: 'spring', stiffness: 160, damping: 20 }} style={{ width: '100%', borderRadius: data.length > 12 ? '4px 4px 0 0' : '8px 8px 0 0', background: d.v ? bright(c) : 'var(--card2)', opacity: d.k === sel.k ? 1 : 0.5 }} /></button>)}
     </div>
     <div style={{ display: 'flex', gap: data.length > 12 ? 2 : 7, marginTop: 6 }}>{data.map(d => <span key={d.k} className="xs dim" style={{ flex: 1, textAlign: 'center', overflow: 'visible', whiteSpace: 'nowrap', width: 0 }}>{d.label}</span>)}</div></div>
 }
@@ -114,9 +116,9 @@ export function Line({ pts, dots, c, h = 150, f = kg }: { pts: Pt[]; dots?: { x:
     <svg width={w} height={h} role="img" aria-label={`Chart, latest ${pts.at(-1)!.tip}`}>
       {[lo, hi].filter((v, j, a) => a.indexOf(v) === j).map(v => <g key={v}><line x1={0} x2={w - 40} y1={Y(v)} y2={Y(v)} stroke="var(--line)" /><text x={w} y={Y(v) + 4} textAnchor="end" fill="var(--dim)" fontSize={13} fontWeight={600}>{f(v)}</text></g>)}
       {dots?.map((d, j) => <circle key={j} cx={X(d.x)} cy={Y(d.y)} r={3} fill="var(--dim)" opacity={.55} />)}
-      <motion.path initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: .9 }} d={pts.map((p, j) => `${j ? 'L' : 'M'}${X(p.x)} ${Y(p.y)}`).join('')} fill="none" stroke={`var(--${c})`} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+      <motion.path initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: .9 }} d={pts.map((p, j) => `${j ? 'L' : 'M'}${X(p.x)} ${Y(p.y)}`).join('')} fill="none" stroke={bright(c)} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
       {on !== null && <line x1={X(s.x)} x2={X(s.x)} y1={0} y2={h} stroke="var(--dim)" />}
-      <circle cx={X(s.x)} cy={Y(s.y)} r={7} fill={`var(--${c})`} stroke="var(--card)" strokeWidth={3} />
+      <circle cx={X(s.x)} cy={Y(s.y)} r={7} fill={bright(c)} stroke="var(--card)" strokeWidth={3} />
     </svg></div></div>
 }
 export function Ring({ v: exact, size = 58, w = 7, c, children, track = 'var(--card2)', clock }: { v: number; size?: number; w?: number; c: string; children?: ReactNode; track?: string; clock?: boolean }) {
@@ -129,7 +131,7 @@ export function Confetti({ fire }: { fire: number }) {
   useEffect(() => {
     const c = ref.current
     if (!fire || !c || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const g = c.getContext('2d')!, W = c.width = c.offsetWidth, H = c.height = c.offsetHeight, cs = ['#ff6b45', '#b9e55c', '#4fb4ff', '#b1a4ff', '#ffc93c', '#ff8fb8']
+    const g = c.getContext('2d')!, W = c.width = c.offsetWidth, H = c.height = c.offsetHeight, cs = ['#d93f5c', '#b9e55c', '#4fb4ff', '#b1a4ff', '#ffc93c', '#ff8fb8']
     const ps = Array.from({ length: 110 }, (_, i) => ({ x: W / 2 + (Math.random() - .5) * 80, y: H * .42, vx: (Math.random() - .5) * 13, vy: -Math.random() * 14 - 5, r: Math.random() * 6, s: 6 + Math.random() * 8, c: cs[i % 6] }))
     let id = 0, n = 0
     const f = () => { g.clearRect(0, 0, W, H); for (const p of ps) { p.x += p.vx; p.y += p.vy; p.vy += .42; p.vx *= .985; p.r += .14; g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * .66); g.restore() } if (n++ < 170) id = requestAnimationFrame(f); else g.clearRect(0, 0, W, H) }

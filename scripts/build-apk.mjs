@@ -23,5 +23,5 @@ if (!existsSync(store) || !existsSync(props)) {
 }
 const r = spawnSync(win ? '.\\gradlew.bat' : './gradlew', ['assembleRelease', '--console=plain', ...process.argv.slice(2)], { cwd: 'android', stdio: 'inherit', shell: win })
 if (r.status !== 0) process.exit(r.status ?? 1)
-copyFileSync('android/app/build/outputs/apk/release/app-release.apk', 'AE-GYM.apk')
-console.log('Done: AE-GYM.apk')
+copyFileSync('android/app/build/outputs/apk/release/app-release.apk', 'Oxblood.apk')
+console.log('Done: Oxblood.apk')

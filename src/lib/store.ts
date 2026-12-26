@@ -99,12 +99,12 @@ export async function boot() {
   useApp.subscribe(s => { const p = pick(s); if (p.some((x, i) => x !== last[i])) { last = p; if (walking) { timer ??= setTimeout(flush, 20_000); return } clearTimeout(timer); timer = setTimeout(flush, 250) } })
 }
 const pick = (s: State) => [s.profile, s.settings, s.plan, s.weights, s.chat, s.active, s.run, s.blockStart, s.blockShift, s.best, s.checks, s.seen, s.days, s.sessions, s.cardio] as unknown[]
-export const exportAll = () => JSON.stringify({ app: 'AE GYM', version: 1, at: new Date().toISOString(), docs: split(get()) })
-/** Reads a backup file. Throws a message fit to show when it is anything else. */
+export const exportAll = () => JSON.stringify({ app: 'Oxblood', version: 1, at: new Date().toISOString(), docs: split(get()) })
+/** Reads a backup file, also one from when the app was called AE GYM. Throws a message fit to show when it is anything else. */
 export function readBackup(text: string) {
   let f: { app?: string; docs?: Record<string, unknown> } | null = null
   try { f = JSON.parse(text) } catch { /* not JSON at all */ }
-  if (f?.app !== 'AE GYM' || !f.docs || !(f.docs.core as Core | undefined)?.profile) throw new Error('That file is not an AE GYM backup.')
+  if (!f || !['Oxblood', 'AE GYM'].includes(f.app ?? '') || !f.docs || !(f.docs.core as Core | undefined)?.profile) throw new Error('That file is not an Oxblood backup.')
   return f.docs
 }
 export async function importAll(text: string) { set(merge(readBackup(text))); checkIn(); await flush() }
